@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "hackop",
+  "version": "${version}",
+  "name": "Hack OP",
+  "description": "Multi-vector OP bypass for weak-protect servers",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["com.hackop.HackOPClient"] },
+  "mixins": ["hackop.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": ">=1.16"
+  }
+}
