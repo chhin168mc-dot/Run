@@ -5,7 +5,13 @@ plugins {
 version = project.mod_version
 group = project.maven_group
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Fabric'
+        url = 'https://fabricmc.net'
+    }
+}
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -24,4 +30,8 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 
-jar { from("LICENSE") }
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}
