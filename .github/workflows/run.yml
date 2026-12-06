@@ -15,24 +15,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # ១. ដំឡើង Java (ប្រើ '21' សម្រាប់ MC 1.20.5+ ឬ '17' សម្រាប់ MC 1.18 - 1.20.4)
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
 
-      # ២. ដំឡើង Gradle ដោយស្វ័យប្រវត្តិតាម gradle-wrapper.properties
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: wrapper
 
-      # ៣. ដំណើរការ Build ឯកសារ .jar
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
       - name: Build with Gradle
-        run: gradle build
+        run: ./gradlew build
 
-      # ៤. បង្ហោះឯកសារ .jar ទុកសម្រាប់ទាញយក
       - name: Upload Mod JAR
         uses: actions/upload-artifact@v4
         with:
