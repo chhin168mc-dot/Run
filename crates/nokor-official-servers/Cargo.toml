@@ -1,0 +1,15 @@
+[package]
+name = "nokor-official-servers"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Nokor's official server in the multiplayer list, and the withdrawn partner server taken out of it (docs/layers.md)"
+
+[dependencies]
+nokor-addresses = { path = "../nokor-addresses" }
+nokor-platform = { path = "../nokor-platform", features = ["protocol"] }
+log = "0.4"
+
+[lints]
+workspace = true

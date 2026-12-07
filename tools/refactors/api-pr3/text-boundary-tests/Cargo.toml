@@ -1,0 +1,13 @@
+[package]
+name = "text-boundary-tests"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+nokor-core = { path = "../../../../crates/nokor-core" }
+nokor-client-core = { path = "../../../../crates/nokor-client-core" }
+mod_api = { package = "nokor-mod-api", path = "../../../../crates/nokor-mod-api" }
+serde_json = "1"

@@ -1,0 +1,19 @@
+[
+    {
+        "UpdateStageName": "Nokor install script",
+        "UpdateSourcePlatform": "Linux",
+        "UpdateSource": "CreateFile",
+        "UpdateSourceData": "#!/bin/bash\n# Nokor server install (packaging/server/pterodactyl-egg.json). Runs in the installer container with the server\n# folder at /mnt/server (override with NOKOR_INSTALL_DIR for a dry run). Downloads the server build of the Nokor\n# release named by NOKOR_VERSION from GitHub, checks it against the SHA-256 GitHub publishes, and writes\n# nokor-start.sh. Nothing of Mojang's is downloaded: the prepared game files go in resources/ (docs/hosting.md).\nset -eu\nDIR=\"${NOKOR_INSTALL_DIR:-/mnt/server}\"\nREPO=nokor-rust/nokor\nASSET=nokor-server-linux-x86_64.tar.gz\nTAG=\"${NOKOR_VERSION:-nightly}\"\n[ -n \"$TAG\" ] || TAG=nightly\ndie() { echo \"nokor install: $*\" >&2; exit 1; }\ncommand -v curl >/dev/null || die \"curl is needed\"\ncommand -v sha256sum >/dev/null || die \"sha256sum is needed\"\nmkdir -p \"$DIR\"\ncd \"$DIR\"\nTMP=$(mktemp -d)\ntrap 'rm -rf \"$TMP\"' EXIT\napi() { curl -fsSL -H \"Accept: application/vnd.github+json\" \"https://api.github.com/repos/$REPO/releases/$1\"; }\nJSON=$(api \"tags/$TAG\") || die \"no release $TAG on GitHub\"\nFIELDS=$(printf '%s\\n' \"$JSON\" | awk -v asset=\"$ASSET\" '\n  /\"name\": / { line = $0; sub(/.*\"name\": \"/, \"\", line); sub(/\".*/, \"\", line); current = line }\n  current == asset && /\"digest\": / { line = $0; sub(/.*\"digest\": \"sha256:/, \"\", line); sub(/\".*/, \"\", line); digest = line }\n  current == asset && /\"browser_download_url\": / { line = $0; sub(/.*\"browser_download_url\": \"/, \"\", line); sub(/\".*/, \"\", line); url = line }\n  END { print url; print digest }')\nURL=$(printf '%s\\n' \"$FIELDS\" | sed -n 1p)\nDIGEST=$(printf '%s\\n' \"$FIELDS\" | sed -n 2p)\n[ -n \"$URL\" ] || die \"release $TAG has no $ASSET\"\n[ -n \"$DIGEST\" ] || die \"release $TAG publishes no SHA-256 for $ASSET\"\necho \"Downloading Nokor $TAG ($ASSET)...\"\ncurl -fL --progress-bar -o \"$TMP/$ASSET\" \"$URL\"\nGOT=$(sha256sum \"$TMP/$ASSET\" | cut -d' ' -f1)\n[ \"$GOT\" = \"$DIGEST\" ] || die \"$ASSET doesn't match its SHA-256 (got $GOT, expected $DIGEST): not installed\"\nmkdir -p \"$TMP/x\"\ntar -xzf \"$TMP/$ASSET\" -C \"$TMP/x\" --strip-components=1\n[ -x \"$TMP/x/nokor-server\" ] || die \"$ASSET holds no nokor-server\"\n# Replace the program, keep the server's own files (server.toml, worlds, resources/).\nrm -rf \"$DIR/nokor\"\nmv \"$TMP/x\" \"$DIR/nokor\"\nmkdir -p \"$DIR/resources\"\ncat > \"$DIR/nokor-start.sh\" <<'START'\n#!/bin/sh\n# Starts nokor-server in the server folder of a hosting panel (the Pterodactyl egg; docs/hosting.md).\n# The program sits in ./nokor/, the prepared game files in ./resources/. The first start writes server.toml\n# from the panel's NOKOR_* variables (nokor-server init: NOKOR_EULA, WORLD, SEED, WHITELIST, PLAYERS, OP,\n# ONLINE); the port always follows the panel's allocation (SERVER_PORT).\ncd \"$(dirname \"$0\")\" || exit 1\nif [ ! -f server.toml ]; then\n  ./nokor/nokor-server init --yes --port \"${SERVER_PORT:-25565}\" || exit 1\nfi\nsed -i \"s/^port = .*/port = ${SERVER_PORT:-25565}/\" server.toml\nexec ./nokor/nokor-server run\nSTART\nchmod +x \"$DIR/nokor-start.sh\"\necho \"Installed Nokor $TAG. Upload the prepared 26.3 game files to resources/ (docs/hosting.md), set NOKOR_EULA to true, and start the server.\"\n",
+        "UpdateSourceArgs": "{{$FullBaseDir}}nokor-install.sh",
+        "OverwriteExistingFiles": true,
+        "SkipOnFailure": false
+    },
+    {
+        "UpdateStageName": "Nokor download",
+        "UpdateSourcePlatform": "Linux",
+        "UpdateSource": "Executable",
+        "UpdateSourceData": "/bin/bash",
+        "UpdateSourceArgs": "-c \"NOKOR_INSTALL_DIR='{{$FullBaseDir}}' NOKOR_VERSION='{{NokorVersion}}' bash '{{$FullBaseDir}}nokor-install.sh'\"",
+        "SkipOnFailure": false
+    }
+]

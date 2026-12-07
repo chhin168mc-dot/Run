@@ -1,0 +1,17 @@
+[package]
+name = "nokor-hot-paths-game"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The game as tools/hot_paths.py measures it: nokor-game's entry, and on request one native mod that listens to the hooks the benchmark fires"
+
+[dependencies]
+nokor-client = { path = "../nokor-client", default-features = false }
+nokor-guest-stack = { path = "../nokor-guest-stack" }
+nokor-mod-api = { path = "../nokor-mod-api" }
+nokor-mod-host = { path = "../nokor-mod-host", default-features = false }
+nokor-mod-package = { path = "../nokor-mod-package", default-features = false, features = ["index"] }
+
+[lints]
+workspace = true

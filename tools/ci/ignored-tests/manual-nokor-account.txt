@@ -1,0 +1,2 @@
+# nokor-account's ignored tests that never run in the daily shards, and who runs them (README.md: `manual`).
+nokor-account the_android_runtime_unpacks by-hand manual # needs the downloaded Android runtime archive in NOKOR_TEST_JRE; timed by hand

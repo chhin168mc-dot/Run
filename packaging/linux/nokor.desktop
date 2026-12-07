@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nokor
+Comment=Minecraft: Java Edition 26.3, rewritten in Rust
+Exec=nokor-client
+Icon=nokor
+Terminal=false
+Categories=Game;
+StartupWMClass=nokor
+NoDisplay=true

@@ -1,0 +1,34 @@
+# Modding Nokor
+
+> Nokor is Minecraft: Java Edition 26.3 in Rust. A mod is one `.hmod`: content (`assets/`, `data/`) and, for a code mod, a Rust crate built natively by the launcher or to `mod.wasm`, against the `mod_api` crate (`nokor-mod-api`).
+
+Rules for code: implement `mod_api::Hooks` at the crate root with `#[mod_api::nokor_mod]`; prefer a hook or Part method; otherwise an `[[inject]]` listener at a published point (native and wasm); change the game's own code only through the native route (`[[native.mixin]]`, `[[native.loop]]`, `[[native.bridge]]`, `[[native.module]]`, native only). Hook names follow NeoForge 26.3; events are `&mut`; writes take a `ServerHost`. The id and version come only from `nokor-mod.toml`; ids are `[a-z0-9_]`. A mod is `[native]` or `[wasm]`, never both; unknown manifest fields are refused.
+
+## Getting started
+
+- [Installing and using mods](https://arismoko.github.io/nokor/start/installing.html)
+- [Your first content mod](https://arismoko.github.io/nokor/start/first-content-mod.html)
+- [Your first native mod](https://arismoko.github.io/nokor/start/first-mod.html)
+- [Your first WebAssembly mod](https://arismoko.github.io/nokor/start/first-wasm-mod.html)
+- [Writing hooks](https://arismoko.github.io/nokor/start/writing-hooks.html): the crate root, events, hosts and listener order.
+
+## Concepts
+
+- [Hooks and the Host](https://arismoko.github.io/nokor/concepts/hooks-and-the-host.html)
+- [Load phases and access](https://arismoko.github.io/nokor/concepts/load-phases.html)
+- [Parts](https://arismoko.github.io/nokor/concepts/parts.html), [Capabilities](https://arismoko.github.io/nokor/concepts/capabilities.html), [Attachments](https://arismoko.github.io/nokor/concepts/attachments.html), [Transactions](https://arismoko.github.io/nokor/concepts/transactions.html)
+- [Registry keys](https://arismoko.github.io/nokor/concepts/registry-keys.html), [Wire types](https://arismoko.github.io/nokor/concepts/wire-types.html), [Dependencies between mods](https://arismoko.github.io/nokor/concepts/dependencies.html)
+- [Injections](https://arismoko.github.io/nokor/concepts/injections.html) and [the native route](https://arismoko.github.io/nokor/concepts/native-route.html)
+
+## How-to
+
+- [Content mods](https://arismoko.github.io/nokor/how-to/content-mods.html), [Native mods: building and shipping](https://arismoko.github.io/nokor/how-to/native-mods.html), [WebAssembly mods](https://arismoko.github.io/nokor/how-to/wasm-mods.html), [Publishing](https://arismoko.github.io/nokor/how-to/publish.html)
+- [Levels, dimensions and blocks](https://arismoko.github.io/nokor/how-to/world.html), [Items, recipes and loot](https://arismoko.github.io/nokor/how-to/items.html), [Entities, players and commands](https://arismoko.github.io/nokor/how-to/entities.html), [Client, rendering and sound](https://arismoko.github.io/nokor/how-to/client.html)
+
+## Reference
+
+- [The manifest and the package](https://arismoko.github.io/nokor/reference/manifest.html)
+- [The registry index and `.hpack`](https://arismoko.github.io/nokor/reference/registry-index.html)
+- [The mod API reference (rustdoc)](https://arismoko.github.io/nokor/reference/api.html): every hook, event, Part and `Host` method.
+- [Hook notes](https://arismoko.github.io/nokor/reference/hook-notes.html)
+- [NeoForge counterparts](https://arismoko.github.io/nokor/reference/neoforge-counterparts.html)

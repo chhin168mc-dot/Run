@@ -1,0 +1,11 @@
+[package]
+name = "wasm-fixture"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+nokor-mod-api = { path = "../../../nokor-mod-api" }
+nokor-mod-points = { path = "../../../nokor-mod-points", features = ["wasm-guest", "listener-fixture"] }
+
+[workspace]

@@ -1,0 +1,3 @@
+# Composter capability transactions and server-only resource fixtures (#4081).
+nokor-client game::composter::capability_tests::sided_composter_transactions_preserve_literal_chance_and_defer_all_effects NOKOR_TEST_RESOURCES needs
+nokor-client game::composter::capability_tests::a_client_copy_never_answers_composter_items NOKOR_TEST_RESOURCES needs

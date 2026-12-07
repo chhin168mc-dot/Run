@@ -1,0 +1,7 @@
+{
+  "name": "macos",
+  "mac": true,
+  "asset": "nokor-fork-launcher-macos-arm64.zip",
+  "binary": "nokor-fork-launcher",
+  "mac_arch": "arm64"
+}

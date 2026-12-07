@@ -1,0 +1,9 @@
+[package]
+name = "fnr-api-only"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+nokor-mod-api = { path = ".nokor/sdk/api/crates/nokor-mod-api" }
+nokor-mod-points = { path = ".nokor/sdk/api/crates/nokor-mod-points" }

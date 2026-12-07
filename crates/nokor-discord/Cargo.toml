@@ -1,0 +1,15 @@
+[package]
+name = "nokor-discord"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Discord Rich Presence: \"Playing Nokor\" on the player's Discord profile (docs/native-client.md)"
+
+[dependencies]
+nokor-platform = { path = "../nokor-platform" }
+log = "0.4"
+serde_json = "1.0.151"
+
+[lints]
+workspace = true

@@ -1,0 +1,31 @@
+[package]
+name = "nokor-client-input"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The client's input layer: key bindings and their names, mouse, controllers, clipboard and window options"
+
+[dependencies]
+nokor-mod-api-macros = { path = "../nokor-mod-api-macros" }
+nokor-engine-slots = { path = "../nokor-engine-slots" }
+nokor-client-core = { path = "../nokor-client-core" }
+winit = "0.30.13"
+log = "0.4"
+png = "0.18"
+# The DualSense's trigger effects (the `controllers` feature).
+nokor-dualsense = { path = "../nokor-dualsense", optional = true }
+
+[dev-dependencies]
+# The window icon test decodes Nokor's icon.
+nokor-theme = { path = "../nokor-theme" }
+
+# No Android backend: the platform's clipboard stands in there (clipboard.rs).
+[target.'cfg(not(target_os = "android"))'.dependencies]
+arboard = { version = "3.6.1", default-features = false, features = ["wayland-data-control"] }
+
+[features]
+controllers = []
+
+[lints]
+workspace = true

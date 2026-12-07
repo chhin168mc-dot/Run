@@ -1,0 +1,40 @@
+[package]
+name = "nokor-android"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version = "1.90"
+description = "Nokor on Android: the entry points of the client's game loop in a NativeActivity library"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+# The entry points Android and the JVM look up by name (android_main, nokor_on_create, the
+# Java native methods); the game and its Android hooks are nokor-client's (src/android.rs).
+path = "../nokor-client/src/android_lib.rs"
+
+# Everything is Android-only: on other targets the library is empty.
+[target.'cfg(target_os = "android")'.dependencies]
+# `nokor-extras`, as the desktop's default: Options' Nokor Settings and Mods, Play with Friends
+# and the cosmetics, which 0.8.0 had before Nokor put them behind the feature.
+nokor-client = { path = "../nokor-client", default-features = false, features = ["nokor-extras"] }
+# What the desktop's mod host installs before the engine starts (android_lib.rs `install_platform`).
+nokor-engine-slots = { path = "../nokor-engine-slots" }
+mod_platform = { package = "nokor-mod-api", path = "../nokor-mod-api" }
+mod_points = { package = "nokor-mod-points", path = "../nokor-mod-points" }
+mod_render = { package = "nokor-mod-render", path = "../nokor-mod-render" }
+# The NativeActivity glue (android-activity): `android_main` gets the app.
+winit = { version = "0.30.13", features = ["android-native-activity"] }
+jni = "0.21.1"
+# The native mod libraries' loading, as the desktop's mod host loads them (`load_code`, android_lib.rs
+# `start`). Nokor runs no WebAssembly mods since 2026-11-20.
+nokor-mod-host = { path = "../nokor-mod-host", default-features = false }
+# The packages of the native mod libraries the phone loads (android_lib.rs `native_libraries`).
+nokor-mod-package = { path = "../nokor-mod-package" }
+
+[features]
+default = ["audio"]
+audio = ["nokor-client/audio"]
+
+[lints]
+workspace = true

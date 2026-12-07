@@ -1,0 +1,22 @@
+# Built from the repository root: docker build -f crates/nokor-telemetry-server/Dockerfile .
+FROM rust:1-slim AS build
+WORKDIR /src
+# The root manifest only for the shared crate's workspace settings (edition, lints).
+COPY Cargo.toml Cargo.toml
+# Every crate the server's Cargo.lock builds from a path (tests/test_service_images.py checks the list).
+COPY crates/nokor-addresses crates/nokor-addresses
+COPY crates/nokor-core crates/nokor-core
+COPY crates/nokor-hooks crates/nokor-hooks
+COPY crates/nokor-platform crates/nokor-platform
+COPY crates/nokor-system crates/nokor-system
+COPY crates/nokor-telemetry crates/nokor-telemetry
+COPY crates/nokor-telemetry-server crates/nokor-telemetry-server
+RUN cargo build --release --locked --manifest-path crates/nokor-telemetry-server/Cargo.toml
+
+FROM debian:stable-slim
+COPY --from=build /src/crates/nokor-telemetry-server/target/release/nokor-telemetry-server /usr/local/bin/
+# Railway's proxy sets X-Real-IP to the client's address; it is the header the server read first before
+# NOKOR_TELEMETRY_CLIENT_IP_HEADER existed, so this keeps the same address for the rate limits (README "Hosting").
+ENV NOKOR_TELEMETRY_DB=/data/telemetry.sqlite3 NOKOR_TELEMETRY_TRUST_PROXY=1 \
+    NOKOR_TELEMETRY_CLIENT_IP_HEADER=x-real-ip
+CMD ["nokor-telemetry-server"]

@@ -1,0 +1,14 @@
+{
+  "DISPLAY_NAME": "NokorLauncher",
+  "WINDOW_TITLE": "Nokor",
+  "DESKTOP_ENTRY": "nokor-launcher.desktop",
+  "EXECUTABLE": "nokor-launcher",
+  "WINDOWS_EXECUTABLE": "nokor-launcher.exe",
+  "APP_ID": "nokor-launcher",
+  "KEYCHAIN_SERVICE": "dev.playnokor.launcher",
+  "LOCATION_FOLDER": "nokor-launcher-location",
+  "LAUNCHER_FOLDER": "nokor-launcher",
+  "GAME_FOLDER": "nokor",
+  "UNINSTALL_KEY": "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NokorLauncher",
+  "INSTALL_KEY": "Software\\Nokor\\Launcher"
+}

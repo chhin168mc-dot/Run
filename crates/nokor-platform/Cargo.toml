@@ -1,0 +1,39 @@
+[package]
+name = "nokor-platform"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The platform's public API: what the Nokor layer and mods may use of the engine (docs/layers.md#platform)"
+
+[features]
+# Each part of the engine a Nokor crate may reach, so a crate builds only the engine it uses.
+# level.dat, servers.dat and region files: NBT, compression, region read and write.
+world = ["dep:nokor-world"]
+# A server's address after its SRV record, the offline-mode UUID of a name, and servers.dat.
+protocol = ["world", "dep:nokor-protocol"]
+# Preparing the game's files from the player's own Minecraft install.
+prepare = ["dep:nokor-prepare"]
+# A server's own files: server.properties, the op, white and ban lists, the user cache.
+server-files = ["dep:nokor-server-files", "dep:nokor-java-properties"]
+
+mod-build = ["dep:nokor-mod-api-gen", "dep:nokor-mod-point-shape"]
+
+[dependencies]
+nokor-guest-stack = { path = "../nokor-guest-stack" }
+nokor-mod-api-gen = { path = "../nokor-mod-api-gen", optional = true }
+nokor-mod-point-shape = { path = "../nokor-mod-point-shape", optional = true }
+nokor-core = { path = "../nokor-core" }
+nokor-system = { path = "../nokor-system" }
+nokor-bench = { path = "../nokor-bench" }
+nokor-perf-format = { path = "../nokor-perf-format" }
+nokor-world = { path = "../nokor-world", optional = true }
+nokor-protocol = { path = "../nokor-protocol", optional = true }
+nokor-prepare = { path = "../nokor-prepare", optional = true }
+nokor-server-files = { path = "../nokor-server-files", optional = true }
+nokor-java-properties = { path = "../nokor-java-properties", optional = true }
+# The game's extension points, re-exported as `hooks`.
+nokor-hooks = { path = "../nokor-hooks" }
+
+[lints]
+workspace = true

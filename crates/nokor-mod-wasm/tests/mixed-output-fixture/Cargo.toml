@@ -1,0 +1,10 @@
+[package]
+name = "mixed-output-fixture"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+nokor-mod-api = { path = "../../../nokor-mod-api", features = ["mixed-output-fixture"] }
+
+[workspace]

@@ -1,0 +1,24 @@
+[package]
+name = "shm-scene-runner"
+version = "0.0.0"
+edition = "2024"
+[workspace]
+resolver = "2"
+[[bin]]
+name = "shm_scene_runner"
+path = "main.rs"
+[dependencies]
+nokor-client = { path = "/box/work/arismoko/nokor/crates/nokor-client", default-features = false }
+nokor-mod-host = { path = "../../crates/nokor-mod-host", default-features = false }
+nokor-mod-api = { path = "/box/work/arismoko/nokor/crates/nokor-mod-api" }
+nokor-mod-points = { path = "/box/work/arismoko/nokor/crates/nokor-mod-points" }
+nokor-mod-package = { path = "/box/work/arismoko/nokor/crates/nokor-mod-package" }
+nokor-mod-wasm = { path = "/box/work/arismoko/nokor/crates/nokor-mod-wasm" }
+log = "0.4"
+[profile.release]
+lto = "thin"
+codegen-units = 1
+[patch.crates-io]
+wgpu-hal = { path = "/box/work/arismoko/nokor/third_party/wgpu-hal" }
+naga = { path = "/box/work/arismoko/nokor/third_party/naga" }
+libmimalloc-sys = { path = "/box/work/arismoko/nokor/third_party/libmimalloc-sys" }

@@ -1,0 +1,43 @@
+[package]
+name = "nokor-mod-host"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+description = "The mod host above the engine: loading, Host implementations, registries and hook dispatch (#2534)"
+
+[dependencies]
+mod-render = { package = "nokor-mod-render", path = "../nokor-mod-render" }
+nokor-engine-slots = { path = "../nokor-engine-slots" }
+mod-points = { package = "nokor-mod-points", path = "../nokor-mod-points" }
+nokor-guest-stack = { path = "../nokor-guest-stack" }
+nokor-client = { path = "../nokor-client", default-features = false }
+
+nokor-mod-package = { path = "../nokor-mod-package", default-features = false, features = ["index"] }
+mod-api = { package = "nokor-mod-api", path = "../nokor-mod-api" }
+
+log = "0.4"
+libloading = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[lints]
+workspace = true
+
+[features]
+default = ["audio", "controllers", "nokor-extras"]
+audio = ["nokor-client/audio"]
+controllers = ["nokor-client/controllers"]
+nokor-extras = ["nokor-client/nokor-extras"]
+testing = ["nokor-client/testing"]
+friends = ["nokor-client/friends"]
+rng-trace = ["nokor-client/rng-trace"]
+system-allocator = ["nokor-client/system-allocator"]
+alloc-census = ["nokor-client/alloc-census"]
+windows-mimalloc = ["nokor-client/windows-mimalloc"]
+windows-segment-heap = ["nokor-client/windows-segment-heap"]
+
+[dev-dependencies]
+serde_json = "1"

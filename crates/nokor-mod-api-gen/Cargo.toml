@@ -1,0 +1,45 @@
+[package]
+name = "nokor-mod-api-gen"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Build-time typed native mod API generation"
+
+[features]
+# Shared listener integration fixture only; never enabled by gameplay crates.
+listener-fixture = []
+# Isolated generated native/guest boundary fixture; never enabled by game builds.
+mixed-output-fixture = []
+
+[dependencies]
+nokor-game-discovery = { path = "../nokor-game-discovery" }
+nokor-mod-point-shape = { path = "../nokor-mod-point-shape" }
+nokor-mod-surface = { path = "../nokor-mod-surface" }
+nokor-mod-source = { path = "../nokor-mod-source" }
+heck = "0.5"
+syn = { version = "2", features = ["full", "visit", "visit-mut"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+prettyplease = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = "1.1"
+wit-parser = "0.261"
+
+[[bin]]
+name = "nokor-stage"
+path = "src/bin/nokor-stage.rs"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints]
+workspace = true
+
+[[example]]
+name = "listener-fixture-catalog"
+path = "../nokor-mod-wasm/tests/support/catalog.rs"
+required-features = ["listener-fixture"]

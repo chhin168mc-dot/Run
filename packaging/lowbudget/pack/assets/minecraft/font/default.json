@@ -1,0 +1,30 @@
+{
+ "providers": [
+  {
+   "type": "space",
+   "advances": {
+    " ": 4
+   }
+  },
+  {
+   "type": "bitmap",
+   "file": "minecraft:font/hand_0.png",
+   "height": 10,
+   "ascent": 8,
+   "chars": [
+    " !\"#$%&'()*+,-./",
+    "0123456789:;<=>?",
+    "@ABCDEFGHIJKLMNO",
+    "PQRSTUVWXYZ[\\]^_",
+    "`abcdefghijklmno",
+    "pqrstuvwxyz{|}~\u0000"
+   ]
+  }
+ ],
+ "nokor:variants": [
+  "nokor:hand_1",
+  "nokor:hand_2",
+  "nokor:hand_3",
+  "nokor:hand_4"
+ ]
+}

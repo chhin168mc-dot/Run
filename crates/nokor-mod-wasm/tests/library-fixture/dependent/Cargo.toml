@@ -1,0 +1,13 @@
+[package]
+name = "wasm-test-dependent"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+nokor-mod-points = { path = "../../../../nokor-mod-points" }
+nokor-mod-api = { path = "../../../../nokor-mod-api" }
+wasm-test-library = { path = "../library" }
+
+
+[workspace]

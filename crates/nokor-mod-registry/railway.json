@@ -1,0 +1,33 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "crates/nokor-mod-registry/Dockerfile",
+    "watchPatterns": [
+      "/crates/nokor-mod-package/**",
+      "/crates/nokor-core/**",
+      "/crates/nokor-mod-api-gen/**",
+      "/crates/nokor-game-discovery/**",
+      "/crates/nokor-mod-vocab/**",
+      "/crates/nokor-client/src/game/native_hooks/**",
+      "/crates/nokor-mod-runtime/**",
+      "/crates/nokor-mod-api-macros/**",
+      "/crates/nokor-mod-point-shape/**",
+      "/crates/nokor-mod-source/**",
+      "/crates/nokor-mod-surface/**",
+      "/crates/nokor-release-sign/**",
+      "/crates/nokor-shader-api/**",
+      "/crates/nokor-mod-registry/**",
+      "/Cargo.toml"
+    ]
+  },
+  "deploy": {
+    "healthcheckPath": "/healthz",
+    "healthcheckTimeout": 60,
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 5,
+    "multiRegionConfig": {
+      "europe-west4-drams3a": { "numReplicas": 1 }
+    }
+  }
+}

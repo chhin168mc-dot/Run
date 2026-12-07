@@ -1,0 +1,50 @@
+[package]
+name = "cargo-nokor-mod"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "cargo nokor-mod new/build/run/check: make Nokor content mods (docs/modding/src/how-to/content-mods.md)"
+
+# `cargo binstall --git https://github.com/nokor-rust/nokor cargo-nokor-mod` (#2120) reads this: the archive
+# `cargo-nokor-mod`'s workflow attaches to the `cargo-nokor-mod-v<version>` release for the runner's target,
+# holding the binary at its root. tools/nokor_mod_binstall.py expands it for the workflow's targets.
+[package.metadata.binstall]
+pkg-url = "https://github.com/nokor-rust/nokor/releases/download/cargo-nokor-mod-v{ version }/{ name }-{ target }.tar.gz"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[dependencies]
+nokor-addresses = { path = "../nokor-addresses" }
+nokor-mod-source = { path = "../nokor-mod-source" }
+# `canonicalize` that keeps plain Windows paths (no verbatim prefix), as `cargo metadata` prints them.
+dunce = "1.0.5"
+nokor-mod-package = { path = "../nokor-mod-package", default-features = false, features = ["index", "prebuilt"] }
+nokor-mod-point-emit = { path = "../nokor-mod-point-emit" }
+# The uses scan, the fit test, the surface search and its diff, over the fetched SDK's `surface.json`.
+nokor-mod-surface = { path = "../nokor-mod-surface" }
+nokor-release-sign = { path = "../nokor-release-sign" }
+nokor-port-pack = { path = "../nokor-port-pack" }
+rustc-demangle = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.151"
+sha2 = "0.10"
+toml = "1.1.6"
+toml_edit = "0.25"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+wasm-encoder = { version = "0.261", features = ["wasmparser"] }
+wasmparser = "0.261"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+base64 = "0.22"
+ring = "0.17"
+tempfile = "3.27.0"
+nokor-mod-wasm = { path = "../nokor-mod-wasm" }
+wasmtime = { version = "50", default-features = false, features = ["cranelift", "runtime", "std"] }
+zip = { version = "9.1.3", default-features = false, features = ["deflate"] }
+
+[lints]
+workspace = true

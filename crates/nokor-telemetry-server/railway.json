@@ -1,0 +1,26 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "crates/nokor-telemetry-server/Dockerfile",
+    "watchPatterns": [
+      "/crates/nokor-telemetry/**",
+      "/crates/nokor-addresses/**",
+      "/crates/nokor-core/**",
+      "/crates/nokor-hooks/**",
+      "/crates/nokor-platform/**",
+      "/crates/nokor-system/**",
+      "/crates/nokor-telemetry-server/**",
+      "/Cargo.toml"
+    ]
+  },
+  "deploy": {
+    "healthcheckPath": "/healthz",
+    "healthcheckTimeout": 60,
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 5,
+    "multiRegionConfig": {
+      "europe-west4-drams3a": { "numReplicas": 1 }
+    }
+  }
+}

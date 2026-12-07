@@ -1,0 +1,22 @@
+[package]
+name = "nokor-mod-api-gen-tests"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Generated mod API dispatch contract tests"
+
+[dependencies]
+nokor-core = { path = "../../nokor-core" }
+nokor-mod-api-macros = { path = "../../nokor-mod-api-macros" }
+nokor-client-core = { path = "../../nokor-client-core" }
+nokor-mod-runtime = { path = "../../nokor-mod-runtime" }
+log = "0.4"
+serde_json = "1"
+
+[build-dependencies]
+nokor-mod-api-gen = { path = ".." }
+
+[lints]
+workspace = true

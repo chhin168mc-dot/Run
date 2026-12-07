@@ -1,0 +1,27 @@
+[package]
+name = "nokor-mod-render"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Unstable native-only raw rendering places for mods"
+
+[lib]
+name = "mod_render"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+nokor-client-render = { path = "../nokor-client-render", default-features = false }
+nokor-mod-api = { path = "../nokor-mod-api" }
+wgpu = { version = "30.0.1", default-features = false, features = ["std"] }
+glam = "0.30"
+bytemuck = { version = "1.24", features = ["derive"] }
+
+[build-dependencies]
+nokor-mod-api-gen = { path = "../nokor-mod-api-gen" }
+
+[lints]
+workspace = true
+
+[dependencies]
+nokor-mod-api-macros = { path = "../nokor-mod-api-macros" }
+nokor-engine-slots = { path = "../nokor-engine-slots" }

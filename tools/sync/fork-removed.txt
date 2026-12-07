@@ -1,0 +1,2 @@
+# Mod-work omissions only; upstream Nokor layer is retained.
+crates/nokor-mods/**

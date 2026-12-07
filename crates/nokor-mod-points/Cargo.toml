@@ -1,0 +1,46 @@
+[package]
+name = "nokor-mod-points"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The game's injection points for mods that listen at them: typed function records and listener slots"
+
+[lib]
+name = "mod_points"
+
+[features]
+# Shared listener integration fixture only; never enabled by gameplay crates.
+listener-fixture = ["nokor-mod-api-gen/listener-fixture", "nokor-engine-slots/listener-fixture"]
+wasm-guest = ["nokor-mod-api/wasm-guest", "nokor-engine-slots/wasm-guest"]
+
+[dependencies]
+nokor-mod-api = { path = "../nokor-mod-api" }
+nokor-engine-slots = { path = "../nokor-engine-slots" }
+
+[build-dependencies]
+nokor-mod-api-gen = { path = "../nokor-mod-api-gen" }
+nokor-mod-point-shape = { path = "../nokor-mod-point-shape" }
+syn = "2"
+quote = "1"
+
+[dev-dependencies]
+nokor-mod-api = { path = "../nokor-mod-api", features = ["testing"] }
+nokor-mod-api-macros = { path = "../nokor-mod-api-macros" }
+serde_json = "1"
+
+# These call the places' dispatch themselves, so they need a build whose table has sites.
+[[test]]
+name = "registry"
+required-features = ["listener-fixture"]
+
+[[test]]
+name = "replace"
+required-features = ["listener-fixture"]
+
+[[test]]
+name = "order"
+required-features = ["listener-fixture"]
+
+[lints]
+workspace = true

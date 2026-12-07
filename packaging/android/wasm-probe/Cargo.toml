@@ -1,0 +1,18 @@
+[package]
+name = "nokor-wasm-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The pinned SDK's API crate, fetched into .nokor/sdk/ by `cargo nokor-mod build --wasm`, as a
+# modder's project has it (cargo-nokor-mod's template).
+nokor-mod-api = { path = ".nokor/sdk/api/crates/nokor-mod-api" }
+
+# The SDK build this mod is made for: the arismoko/nokor commit sync 7 merged (bade262391), so
+# that it is built as a mod for that Nokor is.
+[package.metadata.nokor]
+sdk = "bade262391477ff2a668e3ae5ea6ee34f3115035"
+
+# A mod is its own project, not a member of the game's workspace.
+[workspace]

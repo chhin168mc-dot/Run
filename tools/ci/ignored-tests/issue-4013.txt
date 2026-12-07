@@ -1,0 +1,10 @@
+# Prepared portal ownership regressions for #4013.
+nokor-client game::native_entity_state::tests::portal_cooldown_write_blocks_entry_and_counts_down NOKOR_TEST_RESOURCES needs
+nokor-client game::native_entity_state::tests::portal_cooldown_write_is_refused_for_a_player NOKOR_TEST_RESOURCES needs
+nokor-client game::native_entity_state::tests::portal_cooldown_write_is_refused_for_an_acting_guest NOKOR_TEST_RESOURCES needs
+nokor-client game::native_entity_state::tests::portal_cooldown_write_is_refused_for_a_falling_block NOKOR_TEST_RESOURCES needs
+nokor-client game::native_entity_state::tests::portal_cooldown_write_is_refused_on_a_client NOKOR_TEST_RESOURCES needs
+nokor-client game::native_entity_state::tests::portal_cooldown_write_reaches_an_item NOKOR_TEST_RESOURCES needs
+nokor-client game::native_entity_state::tests::portal_cooldown_write_reaches_an_arrow NOKOR_TEST_RESOURCES needs
+nokor-client game::native_entity_state::tests::portal_cooldown_write_is_refused_for_a_non_portal_projectile NOKOR_TEST_RESOURCES needs
+nokor-client game::end::tests::a_pearl_reads_its_end_gateway_cooldown_and_refuses_the_write NOKOR_TEST_RESOURCES needs

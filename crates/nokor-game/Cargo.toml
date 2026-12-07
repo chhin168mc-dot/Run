@@ -1,0 +1,44 @@
+[package]
+name = "nokor-game"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The game as the platform runs it: the engine's entry with the platform's parts registered, for an executable to start (docs/layers.md)"
+
+[dependencies]
+nokor-guest-stack = { path = "../nokor-guest-stack" }
+nokor-client = { path = "../nokor-client", default-features = false }
+nokor-mod-package = { path = "../nokor-mod-package", default-features = false, features = ["index"] }
+
+nokor-mod-host = { path = "../nokor-mod-host", default-features = false }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "nokor-client"
+path = "src/main.rs"
+
+[features]
+default = ["audio", "controllers", "nokor-extras"]
+audio = ["nokor-client/audio"]
+controllers = ["nokor-client/controllers"]
+nokor-extras = ["nokor-client/nokor-extras"]
+testing = ["nokor-client/testing"]
+friends = ["nokor-client/friends"]
+rng-trace = ["nokor-client/rng-trace"]
+system-allocator = ["nokor-client/system-allocator"]
+alloc-census = ["nokor-client/alloc-census"]
+alloc-count = ["nokor-client/alloc-count"]
+windows-mimalloc = ["nokor-client/windows-mimalloc"]
+windows-segment-heap = ["nokor-client/windows-segment-heap"]
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+nokor-protocol = { path = "../nokor-protocol" }
+tempfile = "3"
+nokor-core = { path = "../nokor-core" }
+serde_json = "1"

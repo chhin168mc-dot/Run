@@ -1,0 +1,3 @@
+# Prepared command-source profile and execution-context reads from #3647.
+nokor-client game::native_command_reads::tests::a_console_command_executes_in_the_level_execute_in_names NOKOR_TEST_RESOURCES needs
+nokor-client game::native_command_reads::tests::a_profile_keeps_its_login_properties NOKOR_TEST_RESOURCES needs

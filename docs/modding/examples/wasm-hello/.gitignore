@@ -1,0 +1,4 @@
+target/
+mod.wasm
+# Built by `cargo nokor-mod build --wasm`, which also writes [wasm] into nokor-mod.toml.
+Cargo.lock

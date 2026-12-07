@@ -1,0 +1,24 @@
+# Tests that read an input only their parity harness provides (REFERENCE is the variable): refused by
+# name at the start of the shard when the variable is unset; with it set they run and must pass.
+# Not known failures.
+nokor-client game::end::cooldown_tests::gateway_counters_match_actual_vanilla_methods NOKOR_PORTAL_REFERENCE needs
+nokor-client game::nether_portal::cooldown_tests::portal_contact_and_waiting_handoff_match_vanilla_counters NOKOR_PORTAL_REFERENCE needs
+nokor-client game::functions::typed_state_range_read_tests::loaded_pack_state_ranges_match_typed_controls NOKOR_TYPED_RANGE_PACK needs
+nokor-client game::functions::typed_state_range_read_tests::loaded_pack_direction_ranges_keep_full_and_filtered_domains NOKOR_TYPED_RANGE_PACK needs
+nokor-client game::potions::arrow_contents::actual_arrow_contents_match_pinned_methods NOKOR_POTION_INPUT needs
+nokor-client game::special_attack_fixture::tests::special_attack_cases_without_world_startup NOKOR_SPECIAL_ATTACK_CASES needs
+nokor-client game::entity_sections::tests::no_listener_files_no_entity NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_server_mob_moved_twice_in_one_tick_is_told_each_move NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_mobs_teleport_and_its_walk_in_one_tick_are_two_crossings NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_real_mob_tick_exposes_each_intermediate_position_to_the_listener NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_mobs_teleport_out_and_its_walk_back_in_one_tick_are_two_crossings NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_mob_that_teleports_twice_in_its_tick_then_walks_is_three_crossings NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_size_change_nudge_in_a_mobs_tick_then_its_walk_are_two_crossings NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_mods_random_teleport_of_a_mob_is_told_at_once NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_server_entity_that_leaves_is_forgotten NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_server_mobs_own_move_is_not_reconstructed_after_its_post NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::a_client_is_told_each_teleport_and_where_its_entities_really_are NOKOR_TEST_RESOURCES needs
+nokor-client game::entity_sections::tests::an_entity_moved_into_another_level_is_told_once_at_its_next_crossing NOKOR_TEST_RESOURCES needs
+nokor-client game::native_rotate::jigsaw_tests::position_sensitive_part_connects_at_built_height_in_both_assemblers NOKOR_TEST_RESOURCES needs
+nokor-client game::native_rotate::jigsaw_tests::no_part_fixed_seed_layout_bytes_and_draws_stay_unchanged NOKOR_TEST_RESOURCES needs
+nokor-client game::native_rotate::jigsaw_tests::placed_palette_keeps_connector_identity_and_named_start_requirement NOKOR_TEST_RESOURCES needs
