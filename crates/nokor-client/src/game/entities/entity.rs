@@ -375,11 +375,11 @@ impl RenderEntityBounds for Mob {
         // their standing width. Keep a bounded fallback radius for ordinary
         // models while still shrinking the common pig/zombie envelope below
         // the old five-block radius.
-        let nokortal = (width * 2.0).max(height * 1.5).max(3.5);
+        let horizontal = (width * 2.0).max(height * 1.5).max(3.5);
         let vertical = height * 3.0 + 0.5;
         Aabb::new(
-            at.subtract(Vec3::new(nokortal, vertical, nokortal)),
-            at.add_vector(Vec3::new(nokortal, vertical, nokortal)),
+            at.subtract(Vec3::new(horizontal, vertical, horizontal)),
+            at.add_vector(Vec3::new(horizontal, vertical, horizontal)),
         )
     }
 
@@ -402,7 +402,7 @@ impl RenderEntityBounds for ArmorStand {
         // independent of the stand's yaw and partial-tick rotation.
         let scale = if self.small { 0.5 } else { 1.0 };
         let equipped = self.equipment.iter().any(Option::is_some);
-        let nokortal = if equipped { 2.0 } else { 1.5 * scale };
+        let horizontal = if equipped { 2.0 } else { 1.5 * scale };
         let lower = if equipped { -1.0 } else { -0.5 * scale };
         let upper = 3.5 * scale
             + if self.equipment[5].is_some() {
@@ -411,8 +411,8 @@ impl RenderEntityBounds for ArmorStand {
                 0.0
             };
         Aabb::new(
-            at.subtract(Vec3::new(nokortal, -lower, nokortal)),
-            at.add_vector(Vec3::new(nokortal, upper, nokortal)),
+            at.subtract(Vec3::new(horizontal, -lower, horizontal)),
+            at.add_vector(Vec3::new(horizontal, upper, horizontal)),
         )
     }
 }

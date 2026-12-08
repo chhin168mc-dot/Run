@@ -95,9 +95,9 @@ Direction.get	inline	crates/nokor-world/src/level/portal_travel.rs::largest_rect
 Direction.Axis.getPositive	inline	crates/nokor-world/src/level/portal_travel.rs::largest_rectangle_around	the positive side is negative(axis).opposite() there
 Direction.Axis.getNegative	port	crates/nokor-world/src/level/portal_travel.rs::negative
 Direction.Axis.getDirections	port	crates/nokor-world/src/level/creaking.rs::axis_directions	gap: minor: returns the negative direction first; vanilla returns the positive one first
-Direction.Axis.getPlane	port	crates/nokor-world/src/level/query.rs::is_nokortal	takes a direction and checks its axis is X or Z
+Direction.Axis.getPlane	port	crates/nokor-world/src/level/query.rs::is_horizontal	takes a direction and checks its axis is X or Z
 Direction.Axis.choose	port	crates/nokor-core/src/geometry/mod.rs::Vec3::component	gap: minor: selects a double component of a Vec3; no integer version
-Direction.Plane.test	port	crates/nokor-world/src/level/query.rs::is_nokortal	the nokortal plane only; the vertical plane has no test
+Direction.Plane.test	port	crates/nokor-world/src/level/query.rs::is_horizontal	the horizontal plane only; the vertical plane has no test
 GlobalPos.isCloseEnough	port	crates/nokor-client/src/mobs/allay.rs::GlobalPos::is_close_enough	same dimension and chessboard distance within max; the allay's liked block is checked with the 1024-block limit
 Holder.direct	skip:data		wraps a value as a registry holder; Nokor has no holders
 Holder.Reference.key	skip:data		registry holder bookkeeping

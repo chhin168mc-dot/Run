@@ -23,7 +23,7 @@ impl ItemEntity {
             velocity,
             on_ground: false,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             fall_distance: 0.0,
             age: 0,
             pickup_delay: 0,

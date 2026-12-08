@@ -31,7 +31,7 @@ impl Game<'_> {
             subject: None,
         };
         // A zero move stays zero whatever surrounds it (`Entity.collide`, and the
-        // step-up needs a blocked nokortal move): a cart standing on its rails,
+        // step-up needs a blocked horizontal move): a cart standing on its rails,
         // as most do, gathers no entity boxes.
         let entities = if delta.length_squared() == 0.0 {
             Vec::new()
@@ -58,7 +58,7 @@ impl Game<'_> {
                 c.position.z + moved.z,
             );
             c.on_ground = delta.y < 0.0 && moved.y > delta.y;
-            c.nokortal_collision =
+            c.horizontal_collision =
                 (moved.x - delta.x).abs() > 1.0e-7 || (moved.z - delta.z).abs() > 1.0e-7;
             if (moved.x - delta.x).abs() > 1.0e-7 {
                 c.velocity.x = 0.0;

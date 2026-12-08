@@ -52,7 +52,7 @@ TntBlock.onProjectileHit	port	crates/nokor-client/src/game/mobs/creatures/mod.rs
 TrialSpawnerBlock.createBlockStateDefinition	skip:data		block state definition is data (blocks table in nokor-items)
 TrialSpawnerBlock.getTicker	port	crates/nokor-client/src/game/mobs/trial_spawner.rs::Game::tick_trial_spawner	the per-tick trial spawner update
 TripWireBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	TripWire arm connects to neighbours.
-TripWireBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	TripWire arm: nokortal connections.
+TripWireBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	TripWire arm: horizontal connections.
 TripWireBlock.onPlace	port	crates/nokor-world/src/level/hooks.rs::Sim::on_place	TripWire arm: updates the source hooks.
 TripWireBlock.affectNeighborsAfterRemoval	port	crates/nokor-world/src/level/hooks.rs::Sim::affect_neighbors_after_removal	TripWire arm: source update with the wire powered.
 TripWireBlock.playerWillDestroy	port	crates/nokor-client/src/game.rs::Game::break_block_as_player	shears disarm the string first (flags 260), so the hooks stay quiet
@@ -87,9 +87,9 @@ VegetationBlock.canSurvive	port	crates/nokor-world/src/level/survive.rs::Sim::ca
 VegetationBlock.isPathfindable	skip:data		per-state path type is exported state data (StateData.path)
 VineBlock.makeShapes	skip:java		builds the VoxelShape arrays; shapes are data
 VineBlock.countFaces	port	crates/nokor-world/src/level/survive.rs::Sim::vine_count_faces
-VineBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	Vine arm: nokortal faces from the neighbour.
+VineBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	Vine arm: horizontal faces from the neighbour.
 VineBlock.copyRandomFaces	inline	crates/nokor-world/src/level/tick.rs::Sim::vine_random_tick	Random face copy is the spread step of vine_random_tick.
-VineBlock.hasNokortalConnection	inline	crates/nokor-world/src/level/tick.rs::Sim::vine_random_tick	Check after the copy, inside vine_random_tick.
+VineBlock.hasHorizontalConnection	inline	crates/nokor-world/src/level/tick.rs::Sim::vine_random_tick	Check after the copy, inside vine_random_tick.
 VineBlock.canSpread	port	crates/nokor-world/src/level/tick.rs::Sim::vine_can_spread
 VineBlock.canBeReplaced	port	crates/nokor-world/src/level/place.rs::Sim::can_be_replaced	Vine arm: a clicked vine with a free face.
 VineBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	Vine arm picks a supported face.

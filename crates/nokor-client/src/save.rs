@@ -5715,7 +5715,7 @@ mod tests {
             random::{LegacyRandom, WorldgenRandom},
         };
         use nokor_world::worldgen::structure::{
-            legacy::{LegacyPiece, random_nokortal},
+            legacy::{LegacyPiece, random_horizontal},
             monument::MonumentBuilding,
         };
         let root = PathBuf::from(std::env::var_os("NOKOR_TEST_RESOURCES").expect("resources"));
@@ -5748,7 +5748,7 @@ mod tests {
         // Vanilla reseeds, draws the default even with a saved orientation, then rebuilds.
         let mut random = WorldgenRandom::new(LegacyRandom::new(0));
         random.set_large_feature_seed(12345, -2, 3);
-        random_nokortal(&mut random);
+        random_horizontal(&mut random);
         let top = MonumentBuilding::new(&mut random, 100, -300, Direction::East);
         let expected = Tag::compound([
             ("id", string("minecraft:monument")),

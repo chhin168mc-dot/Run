@@ -10,7 +10,7 @@ vanilla layout. Its results live outside the repository; put them (or link them)
 Nokor side: the structure_pieces probe generates the same seed and lists the starts each chunk owns.
 Jigsaw pieces must match exactly: element (template location), rotation, position, ground level delta and
 bounding box, in saved order. Other pieces (shipwrecks, ruined portals, desert pyramids) match by type and
-nokortal box: their height is settled when they are placed, after the start is created, and the oracle
+horizontal box: their height is settled when they are placed, after the start is created, and the oracle
 saved them placed.
 
 The oracle's game is 1.21.1 and Nokor's 26.3. KNOWN lists the starts where 26.3 itself differs from

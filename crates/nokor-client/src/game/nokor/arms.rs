@@ -162,15 +162,15 @@ pub(super) fn angles(arm: [i32; 3], target: [f64; 3], claw: [i32; 3], ceiling: b
     let claw_target = target;
     let target = [0, 1, 2].map(|i| target[i] - f64::from(claw[i]) * 0.5);
     let mut diff = [0, 1, 2].map(|i| target[i] - origin[i]);
-    let nokortal = (diff[0] * diff[0] + diff[2] * diff[2]).sqrt() as f32;
+    let horizontal = (diff[0] * diff[0] + diff[2] * diff[2]).sqrt() as f32;
     let mut base = (diff[0].atan2(diff[2]) as f32).to_degrees() + 180.0;
     if ceiling {
         diff[1] = -diff[1];
         base = 180.0 - base;
     }
-    let alpha_offset = (diff[1] as f32).atan2(nokortal).to_degrees();
+    let alpha_offset = (diff[1] as f32).atan2(horizontal).to_degrees();
     let (a, b) = (14.0f32 / 16.0, 15.0f32 / 16.0);
-    let length = ((diff[1] * diff[1]) as f32 + nokortal * nokortal)
+    let length = ((diff[1] * diff[1]) as f32 + horizontal * horizontal)
         .sqrt()
         .clamp(1.0 / 8.0, a + b);
     let alpha_ratio = (-b * b + a * a + length * length) / (2.0 * a * length);
@@ -203,9 +203,9 @@ pub(super) fn angles(arm: [i32; 3], target: [f64; 3], claw: [i32; 3], ceiling: b
     if ceiling {
         head_diff[1] = -head_diff[1];
     }
-    let nokortal_head = (head_diff[0] * head_diff[0] + head_diff[2] * head_diff[2]).sqrt() as f32;
+    let horizontal_head = (head_diff[0] * head_diff[0] + head_diff[2] * head_diff[2]).sqrt() as f32;
     let head_angle =
-        alpha + beta + 135.0 - (head_diff[1] as f32).atan2(nokortal_head).to_degrees();
+        alpha + beta + 135.0 - (head_diff[1] as f32).atan2(horizontal_head).to_degrees();
     Angles {
         base,
         lower: alpha,

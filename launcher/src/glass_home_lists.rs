@@ -157,7 +157,7 @@ impl Launcher {
         };
         let more = ui::icon_button(
             SharedString::from(format!("{key}-more")),
-            "more-nokortal",
+            "more-horizontal",
             36.,
             17.,
             radius::CONTROL,

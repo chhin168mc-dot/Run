@@ -140,7 +140,7 @@ Screen.findNarratableWidget	port	crates/nokor-narrator/src/screen.rs::find_narra
 Screen.updateNarratorStatus	port	crates/nokor-client/src/screen_narrator.rs::ScreenNarrator::status_changed	once the narrator is turned on the open screen is narrated two seconds later (after_status_change)
 TitleScreen.tick	skip:service		Realms notifications and the friend request count (social)
 TitleScreen.init	port	crates/nokor-client/src/title.rs::Title::buttons	main menu buttons; the splash text is chosen at load (choose_splash)
-TitleScreen.getNokortalPosition	skip:ui		layout of the icon row only
+TitleScreen.getHorizontalPosition	skip:ui		layout of the icon row only
 TitleScreen.createNormalMenuOptions	port	crates/nokor-client/src/title.rs::Title::buttons	Singleplayer, Multiplayer, Minecraft Realms and Quit Game buttons
 TitleScreen.getMultiplayerDisabledReason	port	crates/nokor-client/src/title.rs::Title::buttons	the decision is the button's enabled flag from Title.allows_multiplayer (AccountStatus::allows_multiplayer: servers-allowed, a multiplayer ban, a forced name change); the reason component vanilla shows for it is not built
 TitleScreen.createDemoMenuOptions	skip:other		demo build only (isDemo); Nokor has no demo mode

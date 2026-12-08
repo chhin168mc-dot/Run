@@ -138,7 +138,7 @@ Use `block_part_tag("nokor:class/fence", part)` to attach a part to every block 
 | `nokor:class/flower` | `FlowerBlock` |
 | `nokor:class/eyeblossom` | `EyeblossomBlock` |
 | `nokor:class/wither_rose` | `WitherRoseBlock` |
-| `nokor:class/face_attached_nokortal_directional` | `FaceAttachedNokortalDirectionalBlock` |
+| `nokor:class/face_attached_horizontal_directional` | `FaceAttachedHorizontalDirectionalBlock` |
 | `nokor:class/farmland` | `FarmlandBlock` |
 | `nokor:class/fence` | `FenceBlock` |
 | `nokor:class/fence_gate` | `FenceGateBlock` |
@@ -164,7 +164,7 @@ Use `block_part_tag("nokor:class/fence", part)` to attach a part to every block 
 | `nokor:class/hanging_roots` | `HangingRootsBlock` |
 | `nokor:class/hay` | `HayBlock` |
 | `nokor:class/hopper` | `HopperBlock` |
-| `nokor:class/nokortal_directional` | `NokortalDirectionalBlock` |
+| `nokor:class/horizontal_directional` | `HorizontalDirectionalBlock` |
 | `nokor:class/huge_mushroom` | `HugeMushroomBlock` |
 | `nokor:class/infested` | `InfestedBlock` |
 | `nokor:class/infested_rotated_pillar` | `InfestedRotatedPillarBlock` |

@@ -29,15 +29,15 @@ def corpus():
             ellipsoids=[]
             for index in range(16):
                 center=[bx+rng.uniform(-8,24),rng.uniform(minimum-8,minimum+height+8),bz+rng.uniform(-8,24)]
-                nokortal=[0.1,1,4,8,16,32,64,0][index%8]
+                horizontal=[0.1,1,4,8,16,32,64,0][index%8]
                 vertical=[0.1,0.5,1,4,32,64,512,0][index%8]
-                ellipsoids.append({'center':list(map(bits,center)),'nokortal':bits(nokortal),'vertical':bits(vertical),'skip':index%4,'fail':[-1,0,1,63][index//4]})
+                ellipsoids.append({'center':list(map(bits,center)),'horizontal':bits(horizontal),'vertical':bits(vertical),'skip':index%4,'fail':[-1,0,1,63][index//4]})
             # Exact boundary and IEEE inputs, bounded by real output height.
             for index,value in enumerate([0.,-0.,-1.,math.inf,-math.inf,math.nan,2**31,-2**31,1e300,5e-324]):
                 ellipsoids += [
-                    {'center':list(map(bits,[bx+8,minimum+height/2,bz+8])),'nokortal':bits(value),'vertical':bits(4),'skip':index%4,'fail':63},
-                    {'center':list(map(bits,[bx+8,minimum+height/2,bz+8])),'nokortal':bits(4),'vertical':bits(value),'skip':index%4,'fail':63},
-                    {'center':list(map(bits,[value,minimum+height/2,bz+8])),'nokortal':bits(4),'vertical':bits(4),'skip':index%4,'fail':63}]
+                    {'center':list(map(bits,[bx+8,minimum+height/2,bz+8])),'horizontal':bits(value),'vertical':bits(4),'skip':index%4,'fail':63},
+                    {'center':list(map(bits,[bx+8,minimum+height/2,bz+8])),'horizontal':bits(4),'vertical':bits(value),'skip':index%4,'fail':63},
+                    {'center':list(map(bits,[value,minimum+height/2,bz+8])),'horizontal':bits(4),'vertical':bits(4),'skip':index%4,'fail':63}]
             yield {'chunk':[cx,cz],'min':minimum,'max':minimum+height-1,'ellipsoids':ellipsoids}
 
 

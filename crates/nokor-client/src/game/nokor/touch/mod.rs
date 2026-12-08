@@ -916,7 +916,7 @@ impl Game<'_> {
         slop: f32,
     ) {
         // A scrollbar drags like a mouse. A list button only activates on a tap,
-        // and a list slider only takes a tap or a clearly nokortal drag.
+        // and a list slider only takes a tap or a clearly horizontal drag.
         if t.phase == TouchPhase::Started && !self.touch.pointer.down() {
             if self.on_scrollbar(p) {
                 self.touch.pointer.prefer_drag();

@@ -3273,7 +3273,7 @@ impl Hub {
             attributes,
             precise: false,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             needs_sync: false,
             sync_position: false,
             stepped: false,

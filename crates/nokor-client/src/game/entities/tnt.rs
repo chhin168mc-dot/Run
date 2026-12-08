@@ -286,7 +286,7 @@ impl PrimedTnt {
             );
         }
         // Entity.move's last step: soul sand and honey slow the TNT's
-        // nokortal speed. `blocks` is None only for the isolated unit tests.
+        // horizontal speed. `blocks` is None only for the isolated unit tests.
         if let Some(blocks) = blocks {
             let factor = nokor_client::motion::block_speed_factor_at(
                 world,
@@ -1090,7 +1090,7 @@ mod tests {
     }
 
     /// `Entity.move`'s last step, `getBlockSpeedFactor`: primed TNT sliding
-    /// over soul sand or honey keeps 40% of the nokortal speed it keeps over
+    /// over soul sand or honey keeps 40% of the horizontal speed it keeps over
     /// stone. Skips quietly without the vanilla data (CI has none).
     #[test]
     fn primed_tnt_on_soul_sand_or_honey_is_slowed_by_the_move() {
@@ -1296,7 +1296,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             tnt.velocity.x, 0.0,
-            "still water must not add nokortal motion"
+            "still water must not add horizontal motion"
         );
         world
             .set(

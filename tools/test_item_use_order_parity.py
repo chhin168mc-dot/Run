@@ -5,7 +5,7 @@ A vanilla-codec client writes UseItem, ClientTickEnd, MovePlayerPosRot and
 ClientTickEnd together. The wind charge must originate at the old position
 and inherit its old movement, standing or gliding. A deferred UseItem whose
 later move overtakes it launches from eight blocks away with eight blocks of
-nokortal velocity (#5828).
+horizontal velocity (#5828).
 
 Spawn X is compared by block and velocity X rounded to a block/tick because
 throw inaccuracy is random. This tests the old/new source, not that RNG or

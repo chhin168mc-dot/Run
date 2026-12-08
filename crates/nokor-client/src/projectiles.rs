@@ -1117,9 +1117,9 @@ impl Projectile {
         if v.x * v.x + v.y * v.y + v.z * v.z == 0.0 {
             return;
         }
-        let nokortal = (v.x * v.x + v.z * v.z).sqrt();
+        let horizontal = (v.x * v.x + v.z * v.z).sqrt();
         let y_rot = nokor_core::geometry::trig::atan2_degrees(v.z, v.x) + 90.0;
-        let x_rot = nokor_core::geometry::trig::atan2_degrees(nokortal, v.y) - 90.0;
+        let x_rot = nokor_core::geometry::trig::atan2_degrees(horizontal, v.y) - 90.0;
         // Shift the old angles by whole turns so the lerp takes the shortest
         // way; the shifted old angles are what rendering interpolates from.
         while x_rot - self.previous_pitch < -180.0 {
@@ -1148,7 +1148,7 @@ impl Projectile {
     fn turn_towards_movement(&mut self) {
         use nokor_core::geometry::trig::atan2_degrees;
         let v = self.velocity;
-        let x_rot = atan2_degrees(v.y, v.nokortal_distance());
+        let x_rot = atan2_degrees(v.y, v.horizontal_distance());
         let y_rot = atan2_degrees(v.x, v.z);
         self.pitch = crate::arrows::lerp_rotation(self.previous_pitch, x_rot);
         self.yaw = crate::arrows::lerp_rotation(self.previous_yaw, y_rot);

@@ -162,7 +162,7 @@ impl MonumentBuilding {
         random.set_large_feature_seed(seed, chunk.x, chunk.z);
         // Java eagerly draws the fallback direction even when a saved orientation exists,
         // leaving the random stream at the same point as fresh generation.
-        let default = super::legacy::random_nokortal(&mut random);
+        let default = super::legacy::random_horizontal(&mut random);
         Some(Self::new(
             &mut random,
             west,
@@ -1558,7 +1558,7 @@ mod tests {
         // createTopPiece then generatePieces: the direction comes from the start's random.
         let mut random = WorldgenRandom::new(LegacyRandom::new(0));
         random.set_large_feature_seed(seed, chunk.x, chunk.z);
-        let direction = super::super::legacy::random_nokortal(&mut random);
+        let direction = super::super::legacy::random_horizontal(&mut random);
         let building =
             MonumentBuilding::new(&mut random, chunk.x * 16 - 29, chunk.z * 16 - 29, direction);
         let mut original =

@@ -60,7 +60,7 @@ AdvancementTab.extractIcon	port	crates/nokor-client/src/game/interface/advanceme
 AdvancementTab.extractContents	port	crates/nokor-client/src/game/interface/advancements_screen.rs::Game::draw_advancements	background grid, connection lines and advancement widgets inside the 234 by 113 area
 AdvancementTab.extractTooltips	port	crates/nokor-client/src/game/interface/advancements_screen.rs::Game::adv_draw_hover	hovered advancement card; gap: minor: the fade fill is drawn in draw_advancements
 AdvancementTab.scroll	port	crates/nokor-client/src/game/interface/advancements_screen.rs::Game::adv_scroll_by	clamps the scroll to the tab bounds on each axis
-AdvancementTab.canScrollNokortally	inline	crates/nokor-client/src/game/interface/advancements_screen.rs::Game::adv_scroll_by	scrolls only when the bounds are wider than 234
+AdvancementTab.canScrollHorizontally	inline	crates/nokor-client/src/game/interface/advancements_screen.rs::Game::adv_scroll_by	scrolls only when the bounds are wider than 234
 AdvancementTab.canScrollVertically	inline	crates/nokor-client/src/game/interface/advancements_screen.rs::Game::adv_scroll_by	scrolls only when the bounds are taller than 113
 AdvancementTab.addAdvancement	inline	crates/nokor-client/src/game/interface/advancements_screen.rs::Game::adv_view	tasks of each tab are placed in the view's widget list
 AdvancementTab.addWidget	inline	crates/nokor-client/src/game/interface/advancements_screen.rs::Game::adv_view	tab bounds grown by each widget (28 by 27)

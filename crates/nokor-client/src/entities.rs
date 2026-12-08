@@ -58,7 +58,7 @@ pub fn move_applies(wanted: Vec3, moved: Vec3) -> bool {
     moved_sq > 1.0e-7 || wanted.length_squared() - moved_sq < 1.0e-7
 }
 
-/// `SlimeBlock.stepOn`: a slow walk or slide on slime drags the nokortal
+/// `SlimeBlock.stepOn`: a slow walk or slide on slime drags the horizontal
 /// speed (`0.4 + |dy| * 0.2`); a fast vertical speed leaves it alone.
 pub fn slime_step_on_scale(velocity_y: f64) -> Option<f64> {
     let abs_delta_y = velocity_y.abs();
@@ -264,8 +264,8 @@ pub struct ItemEntity {
     /// `ServerEntity.isFullPrecisionEncodingRequired` reads it for items, whose
     /// resting position is exact while a 1/4096 delta is not.
     pub vertical_collision: bool,
-    /// `Entity.nokortalCollision`: the last move was stopped on x or z.
-    pub nokortal_collision: bool,
+    /// `Entity.horizontalCollision`: the last move was stopped on x or z.
+    pub horizontal_collision: bool,
     /// `Entity.random`, after the constructor's draws: `moveTowardsClosestSpace`
     /// takes an item's escape speed from it.
     pub random: nokor_core::random::LegacyRandom,
@@ -581,7 +581,7 @@ impl ItemEntity {
             speed,
         );
     }
-    /// `ItemEntity.setUnderwaterMovement` / `setUnderLavaMovement`: nokortal
+    /// `ItemEntity.setUnderwaterMovement` / `setUnderLavaMovement`: horizontal
     /// drag is a float (`0.99F` / `0.95F`), and a slow item is lifted by
     /// `5.0E-4F` while slower than `0.06F`.
     fn set_fluid_movement(&mut self, drag: f32) {
@@ -692,7 +692,7 @@ impl ItemEntity {
         stuck
     }
     /// `SlimeBlock.stepOn` for an item on the ground: slow vertical speed
-    /// drags the nokortal speed, on idle ticks too.
+    /// drags the horizontal speed, on idle ticks too.
     fn slime_step_on(&mut self, world: &World, facts: &BlockFacts) {
         if !self.on_ground {
             return;
@@ -714,7 +714,7 @@ impl ItemEntity {
     /// `PistonMovingBlockEntity.causeBounce` for a dropped item. Vanilla then
     /// runs `Entity.move(MoverType.PISTON)`, which leaves the ground on an
     /// upward push; without that, `ItemEntity.tick` skips movement 3 of 4 ticks
-    /// while `onGround` with no nokortal speed and gravity eats the bounce.
+    /// while `onGround` with no horizontal speed and gravity eats the bounce.
     pub fn piston_slime_bounce(&mut self, movement: Direction) {
         self.velocity = nokor_world::piston_push::bounce_velocity(movement, self.velocity);
         self.on_ground = false;
@@ -2177,10 +2177,10 @@ impl ArmorStand {
     /// LivingEntity.travel (armor stands have no other movement): clamp tiny
     /// velocity components (`LivingEntity.aiStep`), move by the velocity (a
     /// landing stops the fall, `Block.updateEntityMovementAfterFallOn`, and a
-    /// wall collision zeros that nokortal axis), let the blocks it is inside
+    /// wall collision zeros that horizontal axis), let the blocks it is inside
     /// push it (`push`: a bubble column), then in water the 0.8 slowdown and
     /// `getFluidFallingAdjustedMovement`, in air gravity 0.08, ground/air
-    /// nokortal drag (`friction * 0.91`), and the 0.98 vertical drag, so a
+    /// horizontal drag (`friction * 0.91`), and the 0.98 vertical drag, so a
     /// stand at rest on the ground keeps -0.0784 as vanilla's.
     ///
     /// The game runs the fluid push first (`Entity::push_by_fluid`), then
@@ -2254,7 +2254,7 @@ impl ArmorStand {
             }
         }
         let mut velocity = wanted;
-        let mut nokortal_collision = false;
+        let mut horizontal_collision = false;
         // The stand's Entity.move goes through the move gate (#2414); PR 1a
         // records the movement unchanged.
         let mut gate = crate::move_gate::armed(
@@ -2291,18 +2291,18 @@ impl ArmorStand {
             // Entity.setOnGroundWithMovement: the block under the feet.
             self.ground_support(scene, wanted);
             if (wanted.x - moved.x).abs() >= f64::from(1.0e-5_f32) {
-                nokortal_collision = true;
+                horizontal_collision = true;
                 velocity.x = 0.0;
             }
             if moved.y != wanted.y {
                 velocity.y = 0.0;
             }
             if (wanted.z - moved.z).abs() >= f64::from(1.0e-5_f32) {
-                nokortal_collision = true;
+                horizontal_collision = true;
                 velocity.z = 0.0;
             }
         }
-        if !in_water && nokortal_collision && on_climbable(self.position) {
+        if !in_water && horizontal_collision && on_climbable(self.position) {
             velocity.y = 0.2;
         }
         self.velocity = velocity;
@@ -2333,7 +2333,7 @@ impl ArmorStand {
     ///
     /// Otherwise vanilla ticks it before the shulker, as here, and the push
     /// sets `on_ground` and the block under the feet itself. Left out: the
-    /// block speed factor on the nokortal speed, the fall distance a push
+    /// block speed factor on the horizontal speed, the fall distance a push
     /// down through the air adds, and a slime or bed bounce.
     pub fn shove(
         &mut self,
@@ -2588,7 +2588,7 @@ mod fire_environment_tests {
             velocity: Vec3::ZERO,
             on_ground: false,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             age: 0,
             pickup_delay: 0,
             bob_offset: 0.0,
@@ -2793,7 +2793,7 @@ mod destroyed_bundle_environment_tests {
             velocity: Vec3::ZERO,
             on_ground: false,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             age: 0,
             pickup_delay: 0,
             bob_offset: 0.0,
@@ -3007,7 +3007,7 @@ mod merge_tests {
             velocity: Vec3::ZERO,
             on_ground: true,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             age,
             pickup_delay: 0,
             bob_offset: 0.0,
@@ -3228,7 +3228,7 @@ mod world_border_tests {
     use super::*;
 
     /// `Entity.move`'s last step, `getBlockSpeedFactor`: a dropped item sliding
-    /// over soul sand or honey keeps 40% of the nokortal speed it keeps over
+    /// over soul sand or honey keeps 40% of the horizontal speed it keeps over
     /// stone, in the same tick. Skips quietly without the vanilla data (CI has none).
     #[test]
     fn a_dropped_item_on_soul_sand_or_honey_is_slowed_by_the_move() {
@@ -3583,7 +3583,7 @@ mod honey_slide_tests {
             velocity: Vec3::new(vx, vy, vz),
             on_ground: false,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             age: 10,
             pickup_delay: 0,
             bob_offset: 0.0,
@@ -3615,7 +3615,7 @@ mod honey_slide_tests {
     }
 
     #[test]
-    fn a_fast_fall_scales_the_nokortal_speed() {
+    fn a_fast_fall_scales_the_horizontal_speed() {
         let mut item = falling_item(-0.0625, 10.4, 0.5, 0.2, -0.30, -0.1);
         let old = old_delta_y(-0.30);
         assert!(old < -0.13);
@@ -3737,7 +3737,7 @@ mod slime_bounce_tests {
             velocity: Vec3::ZERO,
             on_ground: true,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             age: 10,
             pickup_delay: 0,
             bob_offset: 0.0,
@@ -4695,7 +4695,7 @@ mod item_destroyed_tests {
             velocity: Vec3::ZERO,
             on_ground: false,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             age: 0,
             pickup_delay: 0,
             bob_offset: 0.0,
@@ -4799,7 +4799,7 @@ mod orb_underwater_tests {
     fn matches_the_executed_java_private_method() {
         // Actual 26.3 setUnderwaterMovement calls on server-level orbs,
         // captured by test_orb_water_parity.py (orb-water-reference.json).
-        // Cover both nokortal signs, falling/rising, and the vertical cap.
+        // Cover both horizontal signs, falling/rising, and the vertical cap.
         let cases: [([f64; 3], [u64; 3]); 6] = [
             (
                 [0.0, 0.0, 0.0],
@@ -4966,7 +4966,7 @@ mod dropped_item_light_tests {
             velocity: Vec3::ZERO,
             on_ground: false,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             age: 0,
             pickup_delay: 0,
             bob_offset: 0.0,

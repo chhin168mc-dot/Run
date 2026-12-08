@@ -137,7 +137,7 @@ CowModel.createBaseCowModel	skip:data		cow mesh is baked into entity-models.json
 WarmCowModel.createBodyLayer	skip:data		warm cow model is baked into entity-models.json
 BabyDolphinModel.createBodyLayer	skip:data		baby dolphin model is baked into entity-models.json
 DolphinModel.createBodyLayer	skip:data		dolphin model is baked into entity-models.json
-DolphinModel.setupAnim	port	crates/nokor-client/src/mobs/aquatic.rs::anim	body turn and, while moving, the tail and fin swing; gap: minor: moving is read from nokortal velocity, not the isMoving flag
+DolphinModel.setupAnim	port	crates/nokor-client/src/mobs/aquatic.rs::anim	body turn and, while moving, the tail and fin swing; gap: minor: moving is read from horizontal velocity, not the isMoving flag
 AbstractEquineModel.createBodyMesh	skip:data		equine mesh is baked into entity-models.json
 AbstractEquineModel.animateHeadPartsPlacement	port	crates/nokor-client/src/mobs/equine.rs::anim	head part placement while eating and standing
 BabyDonkeyModel.setupAnim	port	crates/nokor-client/src/mobs/equine.rs::anim	baby donkey head pitch of -30 degrees and head part pose

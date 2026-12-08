@@ -1203,7 +1203,7 @@ fn inject_standard_builtins(
         | "subgroupShuffleXor"
         | "subgroupShuffleUp"
         | "subgroupShuffleDown"
-        | "subgroupQuadSwapNokortal"
+        | "subgroupQuadSwapHorizontal"
         | "subgroupQuadSwapVertical"
         | "subgroupQuadSwapDiagonal" => {
             // GL_KHR_shader_subgroup_quad: the quad swaps take only the value.
@@ -1327,7 +1327,7 @@ fn gather_kind(name: &str) -> GatherKind {
         "subgroupShuffle" => GatherKind::Shuffle,
         "subgroupShuffleXor" => GatherKind::ShuffleXor,
         "subgroupShuffleUp" => GatherKind::ShuffleUp,
-        "subgroupQuadSwapNokortal" => GatherKind::QuadSwap(crate::Direction::X),
+        "subgroupQuadSwapHorizontal" => GatherKind::QuadSwap(crate::Direction::X),
         "subgroupQuadSwapVertical" => GatherKind::QuadSwap(crate::Direction::Y),
         "subgroupQuadSwapDiagonal" => GatherKind::QuadSwap(crate::Direction::Diagonal),
         _ => GatherKind::ShuffleDown,

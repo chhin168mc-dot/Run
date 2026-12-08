@@ -74,7 +74,7 @@ fn a_frame_turns_to_every_direction_and_its_bounds_follow() {
 
 #[test]
 #[ignore = "needs prepared resources in NOKOR_TEST_RESOURCES"]
-fn a_painting_turns_only_to_a_nokortal_direction() {
+fn a_painting_turns_only_to_a_horizontal_direction() {
     with_hanging(|game| {
         let painting = game.entity(PAINTING).expect("the painting's handle");
         // Its 2D data value: south 0, west 1, north 2, east 3.

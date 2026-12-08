@@ -119,8 +119,8 @@ SulfurCube.pickUpItem	port	crates/nokor-client/src/game/mobs/sulfur_cubes.rs::Ga
 SulfurCube.getBaseExperienceReward	port	crates/nokor-client/src/mobs/drops.rs::base_experience	none for babies, 1 or 2 for adults
 SulfurCube.setSpawnSize	port	crates/nokor-client/src/mobs/sulfur_cube.rs::finalize	babies size 1, adults size 2
 SulfurCube.getBreedOffspring	inline	crates/nokor-client/src/mobs/sulfur_cube.rs::ai_step	gap: minor: a child is shrunk to size 1 on its next tick, not at birth
-SulfurCube.applyNokortalHitAngleScale	port	crates/nokor-client/src/mobs/sulfur_cube.rs::nokortal_hit_angle_scale	the knock turned by the causing entity's aim (the player, a mob, a projectile's owner: Game::attacker_aim); checked against the vanilla helpers on Vec2/Vec3/Mth (launch_tests)
-SulfurCube.applyVerticalHitAnglePowerTransfer	port	crates/nokor-client/src/mobs/sulfur_cube.rs::vertical_hit_angle_power_transfer	power moved between the launch's parts by where the causing entity aims; checked like applyNokortalHitAngleScale
+SulfurCube.applyHorizontalHitAngleScale	port	crates/nokor-client/src/mobs/sulfur_cube.rs::horizontal_hit_angle_scale	the knock turned by the causing entity's aim (the player, a mob, a projectile's owner: Game::attacker_aim); checked against the vanilla helpers on Vec2/Vec3/Mth (launch_tests)
+SulfurCube.applyVerticalHitAnglePowerTransfer	port	crates/nokor-client/src/mobs/sulfur_cube.rs::vertical_hit_angle_power_transfer	power moved between the launch's parts by where the causing entity aims; checked like applyHorizontalHitAngleScale
 SulfurCube.applyVerticalPositionAnglePowerRotation	port	crates/nokor-client/src/mobs/sulfur_cube.rs::knockback	feet-to-feet rotation at 0.8 with the power ratio clamp
 SulfurCube.get	skip:other		data component view of the body item; Nokor reads the body item directly (sulfur_cube::body)
 SulfurCube.applyImplicitComponent	skip:other		component copy when a cube is built from an item; Nokor sets the body directly

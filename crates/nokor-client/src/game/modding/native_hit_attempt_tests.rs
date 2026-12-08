@@ -199,7 +199,7 @@ fn hit_attempts_reach_the_listener_once_including_refusals() {
                     delay_seconds: 0.0,
                     disable_scale: 1.0,
                     reductions: vec![nokor_world::blocking_rules::DamageReduction {
-                        nokortal_angle: std::f32::consts::PI,
+                        horizontal_angle: std::f32::consts::PI,
                         types: None,
                         base: 0.0,
                         factor: 1.0,

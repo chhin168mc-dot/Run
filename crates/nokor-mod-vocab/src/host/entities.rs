@@ -311,7 +311,7 @@ pub trait EntitiesBackend {
     #[access(WorldOnly)]
     fn entity_body_yaw(&self, entity: EntityRef) -> Option<f32>;
     /// Side: server.
-    /// The nokortal direction the entity faces (`Entity.getDirection`):
+    /// The horizontal direction the entity faces (`Entity.getDirection`):
     /// `north`, `south`, `east` or `west`.
     #[access(WorldOnly)]
     fn entity_direction(&self, entity: EntityRef) -> Option<&'static str>;
@@ -785,7 +785,7 @@ pub trait EntitiesBackendMut {
     /// Side: server.
     /// Drops `stack` at the entity's feet, `y_offset` above
     /// (`Entity.spawnAtLocation`), or 0.15 out along a frame or painting's
-    /// nokortal facing (`HangingEntity.spawnAtLocation`), moving as a new item does, with the
+    /// horizontal facing (`HangingEntity.spawnAtLocation`), moving as a new item does, with the
     /// default pickup delay: the item entity. None for an empty stack or an
     /// unknown item, a stale handle, a player in another level, or an item a
     /// mod kept out.
@@ -914,7 +914,7 @@ pub trait EntitiesBackendMut {
     /// (`HangingEntity.setDirection`, `ItemFrame.setDirection`): its facing, the yaw and pitch
     /// that follow from it and its bounds, nothing else. Like vanilla it doesn't check that the
     /// entity can still hang there: the next survival check does. A painting takes only a
-    /// nokortal direction (vanilla's `Painting.setDirection` refuses up and down). Clients are
+    /// horizontal direction (vanilla's `Painting.setDirection` refuses up and down). Clients are
     /// told through the entity's data. False for another kind, a vertical direction for a
     /// painting, or a stale handle.
     #[access(WorldOnly)]

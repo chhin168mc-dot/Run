@@ -39,7 +39,7 @@ Vec3.distanceToSqr	port	crates/nokor-core/src/geometry/mod.rs::Vec3::distance_sq
 Vec3.offsetRandomXZ	port	crates/nokor-world/src/level/removal.rs::jukebox_pop_position	specialised to the 0.7 offset used by the jukebox and composter
 Vec3.length	port	crates/nokor-core/src/geometry/mod.rs::Vec3::length	-
 Vec3.lengthSqr	port	crates/nokor-core/src/geometry/mod.rs::Vec3::length_squared	-
-Vec3.nokortalDistanceSqr	port	crates/nokor-core/src/geometry/mod.rs::Vec3::nokortal_distance_squared	-
+Vec3.horizontalDistanceSqr	port	crates/nokor-core/src/geometry/mod.rs::Vec3::horizontal_distance_squared	-
 Vec3.hashCode	skip:java		Hashing
 Vec3.zRot	port	crates/nokor-core/src/geometry/mod.rs::Vec3::rotate_z	-
 Vec3.with	port	crates/nokor-core/src/geometry/mod.rs::Vec3::with_component	-
@@ -61,9 +61,9 @@ Shapes.collide	port	crates/nokor-core/src/geometry/shape.rs::VoxelShape::collide
 Shapes.createIndexMerger	skip:java		choice of merge representation for speed; the join gives the same result
 Shapes.rotate	skip:data		block shape definitions only; Nokor reads block shapes from the collision table
 Shapes.flipAxisIfNeeded	skip:data		helper of rotate; block shape definitions only
-Shapes.rotateNokortalAxis	skip:data		block shape definitions only
+Shapes.rotateHorizontalAxis	skip:data		block shape definitions only
 Shapes.rotateAllAxis	skip:data		block shape definitions only
-Shapes.rotateNokortal	skip:data		block shape definitions only
+Shapes.rotateHorizontal	skip:data		block shape definitions only
 Shapes.rotateAll	skip:data		block shape definitions only
 Shapes.rotateAttachFace	skip:data		block shape definitions only
 SliceShape.makeSlice	inline	crates/nokor-world/src/level/fluids.rs::merged_face_occludes	the boundary layers are taken as face_shape() samples, not as slice views

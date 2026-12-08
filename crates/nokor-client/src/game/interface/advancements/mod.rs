@@ -1693,7 +1693,7 @@ impl Game<'_> {
         });
     }
     /// `UsedEnderEyeTrigger.trigger`: the player threw an eye of ender toward
-    /// a structure `sqr_distance` (squared, nokortal) away.
+    /// a structure `sqr_distance` (squared, horizontal) away.
     pub(super) fn trigger_used_ender_eye(&mut self, sqr_distance: f64) {
         if self.remote.is_some() || self.no_player_here() {
             return;

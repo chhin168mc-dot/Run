@@ -297,7 +297,7 @@ pub struct Placement {
     /// Optional vector icon badge (0 = None/Text only, 1..=12 = built-in vector icon).
     #[serde(default)]
     pub icon_id: u8,
-    /// Independent nokortal expansion ratio (drag right/left handle).
+    /// Independent horizontal expansion ratio (drag right/left handle).
     #[serde(default = "default_one")]
     pub width_ratio: f32,
     /// Independent vertical expansion ratio (drag bottom/top handle).
@@ -490,7 +490,7 @@ pub struct Settings {
     pub sprint_with_joystick: bool,
     pub swap_jump_sneak: bool,
     pub sensitivity: f32,
-    pub sensitivity_nokortal: f32,
+    pub sensitivity_horizontal: f32,
     pub sensitivity_vertical: f32,
     #[serde(default)]
     pub invert_y: bool,
@@ -546,7 +546,7 @@ pub struct Settings {
     pub avoid_cutout: bool,
     #[serde(deserialize_with = "deserialize_visibility")]
     pub button_visibility: [u8; 14],
-    pub nokortal_margin: f32,
+    pub horizontal_margin: f32,
     pub vertical_margin: f32,
     #[serde(default = "default_profile_name")]
     pub active_profile: String,
@@ -661,7 +661,7 @@ impl Default for Settings {
             sprint_with_joystick: false,
             swap_jump_sneak: false,
             sensitivity: 1.0,
-            sensitivity_nokortal: 1.0,
+            sensitivity_horizontal: 1.0,
             sensitivity_vertical: 1.0,
             invert_y: false,
             offhand_button: false,
@@ -695,7 +695,7 @@ impl Default for Settings {
             show_control_hub: true,
             avoid_cutout: true,
             button_visibility: [0; 14],
-            nokortal_margin: 0.0,
+            horizontal_margin: 0.0,
             vertical_margin: 0.0,
             active_profile: default_profile_name(),
             default_profile: default_profile_name(),
@@ -877,7 +877,7 @@ impl Settings {
         } else {
             1.0
         };
-        for value in [&mut self.nokortal_margin, &mut self.vertical_margin] {
+        for value in [&mut self.horizontal_margin, &mut self.vertical_margin] {
             *value = if value.is_finite() {
                 value.clamp(0.0, 0.12)
             } else {
@@ -889,7 +889,7 @@ impl Settings {
         }
         self.sensitivity = self.sensitivity.clamp(0.1, 3.0);
         for value in [
-            &mut self.sensitivity_nokortal,
+            &mut self.sensitivity_horizontal,
             &mut self.sensitivity_vertical,
         ] {
             *value = if value.is_finite() {

@@ -56,7 +56,7 @@ pub struct TouchUi {
     pub button_scale_dragging: bool,
     /// Step state for the Floating Menu "Send Custom Input" picker modal.
     pub custom_input_picker: crate::android_controls::PickerStep,
-    /// Nokortal scroll offset for the Floating Menu custom keyboard picker.
+    /// Horizontal scroll offset for the Floating Menu custom keyboard picker.
     pub custom_kb_scroll_x: f32,
     /// Active drag state `(touch_id, last_x, moved)` for the Floating Menu custom keyboard picker.
     pub custom_kb_drag: Option<(u64, f32, bool)>,
@@ -1356,7 +1356,7 @@ fn draw_input_picker_modal(
                     if mcpe_exclusive {
                         "Bind 1 key (clears mouse binding)"
                     } else {
-                        "Full 104-Key nokortal PC keyboard"
+                        "Full 104-Key horizontal PC keyboard"
                     },
                 ),
                 (
@@ -1880,7 +1880,7 @@ impl TouchUi {
         let content_pane = [cx - 4.0, body_top, cw + 8.0, body_h];
 
         // A vertical swipe beginning on a slider scrolls the pane. Defer its
-        // value until nokortal intent (or a tap) is known, so scrolling cannot
+        // value until horizontal intent (or a tap) is known, so scrolling cannot
         // silently change a sensitivity or resolution setting.
         if let Some((owner, start, ref tap)) = self.slider_gesture.clone() {
             if owner != id {
@@ -3799,7 +3799,7 @@ impl TouchUi {
                     &mut ui,
                     body_y + 18.0 + step,
                     "Left-Handed Layout",
-                    "Mirror movement and action buttons nokortally",
+                    "Mirror movement and action buttons horizontally",
                     Some(settings.left_handed),
                     None,
                 );
@@ -4397,7 +4397,7 @@ fn draw_preview_brackets(ui: &mut crate::android_control_theme::Ui, rect: [f32; 
 
 /// Studio Slider Card matching `90511.png`:
 /// Renders a rounded dark slate card with top-left icon + title, right value pill badge,
-/// and a bottom nokortal cyan slider track (`#1DB4F6`) with a white circular thumb knob.
+/// and a bottom horizontal cyan slider track (`#1DB4F6`) with a white circular thumb knob.
 #[allow(clippy::too_many_arguments)]
 fn draw_m3_stepper_cell(
     ui: &mut crate::android_control_theme::Ui,
@@ -5011,7 +5011,7 @@ pub fn draw_hud_editor(
         return;
     }
 
-    // 7. Step 1 / Step 2 Mouse vs Keyboard Nokortal Picker Modal
+    // 7. Step 1 / Step 2 Mouse vs Keyboard Horizontal Picker Modal
     if ed.picker_step != PickerStep::None {
         let mcpe_excl = tc.settings.control_style == ControlStyle::Mcpe;
         draw_input_picker_modal(
@@ -6826,7 +6826,7 @@ pub fn touch_hud_editor(
     clamp_editor_custom_selection(&mut ed, &tc.settings);
 
     let closed = (|| -> bool {
-        // 1. Handle ongoing drag / resize / floating-pod move / nokortal keyboard scroll
+        // 1. Handle ongoing drag / resize / floating-pod move / horizontal keyboard scroll
         if !started {
             if let Some((drag_id, kind)) = ed.active_drag
                 && drag_id == id
@@ -6986,7 +6986,7 @@ pub fn touch_hud_editor(
                         let mode_idx = tc.settings.mode.index();
                         let apply_resize = |pl: &mut crate::android_controls::Placement| {
                             if mask == 1 || mask == 2 {
-                                // Nokortal right/left edge handle: adjust width_ratio
+                                // Horizontal right/left edge handle: adjust width_ratio
                                 let dir = if mask == 1 { 1.0 } else { -1.0 };
                                 pl.width_ratio = (start_wr + dir * dx * 8.5).clamp(0.45, 3.0);
                             } else if mask == 4 || mask == 8 {
@@ -7325,7 +7325,7 @@ pub fn touch_hud_editor(
                     let slot = tc.settings.slot(c);
                     tc.settings.layouts[mode_idx][slot].center[0] = 0.5;
                 }
-                ed.status_msg = Some("Centered component nokortally (X = 50%).".into());
+                ed.status_msg = Some("Centered component horizontally (X = 50%).".into());
                 let _ = tc.settings.save();
                 tc.clicked = true;
                 return false;
@@ -8296,7 +8296,7 @@ mod tests {
             Some(InGameMenuAction::Close)
         );
         assert_eq!(settings.virtual_mouse_sensitivity, 1.);
-        // A deliberate nokortal drag still adjusts the slider.
+        // A deliberate horizontal drag still adjusts the slider.
         ui.hub_scroll = 0.;
         ui.floating_menu_touch(
             &mut batch,

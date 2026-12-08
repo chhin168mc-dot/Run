@@ -745,7 +745,7 @@ impl Launcher {
         });
         let settings = ui::icon_button(
             "nav-Settings",
-            "sliders-nokortal",
+            "sliders-horizontal",
             40.,
             19.,
             radius::CONTROL,
@@ -998,7 +998,7 @@ impl Launcher {
                 )),
             )
             .child(
-                item("launch", "sliders-nokortal", launch_label.into()).on_click(cx.listener(
+                item("launch", "sliders-horizontal", launch_label.into()).on_click(cx.listener(
                     move |this, _: &ClickEvent, _, cx| {
                         pick(this, &launch);
                         this.home_tab = home_tabs::HomeTab::Overview;

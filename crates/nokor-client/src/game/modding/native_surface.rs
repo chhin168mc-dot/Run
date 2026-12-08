@@ -101,7 +101,7 @@ mod tests {
             was_touching_water: false,
             no_gravity: false,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             random: nokor_core::random::LegacyRandom::new(0),
         };
         let step = item.tick_move(

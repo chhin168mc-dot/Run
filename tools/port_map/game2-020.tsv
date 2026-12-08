@@ -98,7 +98,7 @@ LargeDripstoneFeature.makeDripstone	inline	crates/nokor-world/src/worldgen/drips
 LargeDripstoneFeature.placeDebugMarkers	skip:debug		debug markers (diamond, gold and creeper head blocks) for the wind offset
 LargeDripstoneFeature.LargeDripstone.isSuitableForWind	inline	crates/nokor-world/src/worldgen/dripstone.rs::LargeDripstoneFeature::place	the radius and bluntness test that enables wind
 MultifaceGrowthFeature.validateBlock	skip:java		codec check that the block is a multiface block
-MultifaceGrowthFeature.validDirections	port	crates/nokor-world/src/worldgen/vegetation.rs::MultifaceGrowthFeature::decode	the directions from the ceiling, floor and nokortal flags, built once at decode
+MultifaceGrowthFeature.validDirections	port	crates/nokor-world/src/worldgen/vegetation.rs::MultifaceGrowthFeature::decode	the directions from the ceiling, floor and horizontal flags, built once at decode
 MultifaceGrowthFeature.getShuffledDirectionsExcept	inline	crates/nokor-world/src/worldgen/vegetation.rs::MultifaceGrowthFeature::place	the shuffled list without the excluded direction
 OverlayFeature.getSubFeatures	skip:data		lists sub-features for datagen and inspection; placement does not use it
 OverlayFeature.place	inline	crates/nokor-world/src/worldgen/feature_graph.rs::FeatureDefinition::evaluate	places each overlaid feature in turn and reports whether any placed

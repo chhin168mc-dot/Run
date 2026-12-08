@@ -23,7 +23,7 @@ keep their original positions. Back retains its original menu behavior.
 **360-degree movement** is available in H → Controls and is off by default.
 With it off, touch movement uses Java directional sectors. **Look while
 interacting** applies to both attacking and use/place gestures. Vertical swipes
-starting on hub sliders scroll the pane; nokortal drags adjust their values.
+starting on hub sliders scroll the pane; horizontal drags adjust their values.
 
 The original MCPE artwork is downloaded from a pinned manifest with size and
 SHA-256 checks. These files are read as a small disk overlay even when the

@@ -1089,7 +1089,7 @@ impl Game<'_> {
         let MoveWho::Entity(handle) = target else {
             return;
         };
-        // `Mth.equal` nokortally, exact vertically, as `Entity.move` compares.
+        // `Mth.equal` horizontally, exact vertically, as `Entity.move` compares.
         let collided_x = (limited.x - resolved.x).abs() >= 1.0e-5;
         let collided_z = (limited.z - resolved.z).abs() >= 1.0e-5;
         let moved_vertically = limited.y.abs() > 0.0;
@@ -1598,7 +1598,7 @@ mod order_tests {
     }
 
     /// A primed TNT pushed east by a piston into a stone wall loses its
-    /// nokortal velocity, matching `Entity.move(MoverType.PISTON, …)`
+    /// horizontal velocity, matching `Entity.move(MoverType.PISTON, …)`
     /// restitution even in a chunk that does not tick entities (#12022).
     #[test]
     #[ignore = "needs prepared resources in NOKOR_TEST_RESOURCES"]
@@ -1683,7 +1683,7 @@ mod order_tests {
             piston.progress += 0.5;
         }
         game.push_piston_entities(pushes);
-        // The stone wall at x=6 stops the TNT; its nokortal velocity must be zeroed.
+        // The stone wall at x=6 stops the TNT; its horizontal velocity must be zeroed.
         assert!(
             game.tnts[0].velocity.x.abs() < 1.0e-9,
             "TNT velocity.x should be zeroed by the wall, got {:?}",

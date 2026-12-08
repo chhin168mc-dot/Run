@@ -110,7 +110,7 @@ struct CartShove {
 }
 /// `ArmorStand.pushEntities` for one cart. `None` when the cart is not the
 /// plain rideable kind, the boxes miss, `distanceToSqr` is past 0.2, the
-/// stand is a passenger of the cart, or the nokortal gap is under
+/// stand is a passenger of the cart, or the horizontal gap is under
 /// `1.0E-4F` (where `AbstractMinecart.push` does nothing).
 fn armor_stand_cart_shove(
     stand_pos: Vec3,

@@ -14,7 +14,7 @@ Entity.setSharedFlagOnFire	inline	crates/nokor-client/src/game/network/lan/mod.r
 Entity.isSupportedBy	inline	crates/nokor-client/src/game/blocks/piston_push.rs::Game::push_body	supporting block equal to the piston's block decides whether the body rides it
 Entity.getBlockBounciness	port	crates/nokor-world/src/movement_restitution.rs::restitute_movement	mobs bind it too through crates/nokor-client/src/mobs/living.rs::MobRestitution::block_bounce_restitution, so a mob landing on a slime block or bed bounces
 Entity.addMovementThisTick	port	crates/nokor-world/src/entity_move.rs::MovementHistory::add	the 100 record cap merges the first two (MovementHistory); only the player keeps a history, mobs and arrows sweep from the start to the end of their move
-Entity.hasMovedNokortallyRecently	port	crates/nokor-client/src/mobs/dolphin.rs::FollowPlayerRidden::rider	FollowPlayerRiddenEntityGoal follows a ridden boat or nautilus
+Entity.hasMovedHorizontallyRecently	port	crates/nokor-client/src/mobs/dolphin.rs::FollowPlayerRidden::rider	FollowPlayerRiddenEntityGoal follows a ridden boat or nautilus
 Entity.isStateClimbable	port	crates/nokor-world/src/movement_emission.rs::climbable	climbable tag or powder snow
 Entity.applyPistonMovementRestriction	port	crates/nokor-world/src/piston_movement.rs::PistonMovement::limit	the 0.51 per axis budget for each game tick
 Entity.getAvailableSpaceBelow	inline	crates/nokor-world/src/world_movement.rs::in_range_of_ground	folded into in_range_of_ground: the colliders under the box down to one block are collected and the body needs less than a block of space (getAvailableSpaceBelow(1.0), cited at world_movement.rs:154); the distance itself is not returned
@@ -81,7 +81,7 @@ Entity.isLocalInstanceAuthoritative	port	crates/nokor-client/src/motion.rs::Moti
 Entity.isLocalClientAuthoritative	inline	crates/nokor-client/src/motion.rs::MotionWorld::locally_authoritative	a ridden vehicle's passenger check is not modelled; the player's own copy decides
 Entity.isClientAuthoritative	skip:other		the host trusts its own player and LAN guests send their moves; there is no per-vehicle authority switch
 Entity.canSimulateMovement	port	crates/nokor-client/src/motion.rs::MotionWorld::can_simulate	gap: minor: always true; the move simulation type of vehicles and remote entities is not consulted
-Entity.getCollisionNokortalEscapeVector	inline	crates/nokor-client/src/game/entities/boats/mod.rs::Game::boat_dismount_target	gap: minor: only boats use the formula; horses and striders use a plain side offset in dismount_mount
+Entity.getCollisionHorizontalEscapeVector	inline	crates/nokor-client/src/game/entities/boats/mod.rs::Game::boat_dismount_target	gap: minor: only boats use the formula; horses and striders use a plain side offset in dismount_mount
 Entity.getControlledVehicle	skip:other		the player's vehicle is Game.riding and a mob's is extra.mount; the controlling passenger is the first rider
 Entity.createCommandSourceStackForNameResolution	inline	crates/nokor-client/src/game/interface/scoreboard/mod.rs::Game::resolve_component	gap: minor: selector and score parts resolve from the player's view, not from the entity's own position and no-permission source
 Entity.touchingUnloadedChunk	missing		minor: fall damage checks and spectator ticks are not skipped at the edge of the loaded area (a LAN guest there)

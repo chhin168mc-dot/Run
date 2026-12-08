@@ -20,7 +20,7 @@ const SPACING: f32 = 1.0;
 /// `BeltSlope`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Slope {
-    Nokortal,
+    Horizontal,
     Upward,
     Downward,
     Vertical,
@@ -54,7 +54,7 @@ impl Segment {
             Some("downward") => Slope::Downward,
             Some("vertical") => Slope::Vertical,
             Some("sideways") => Slope::Sideways,
-            _ => Slope::Nokortal,
+            _ => Slope::Horizontal,
         };
         let part = match props.get("part").map(String::as_str) {
             Some("start") => Part::Start,
@@ -744,7 +744,7 @@ impl Game<'_> {
                 "vertical"
             }
         } else {
-            "nokortal"
+            "horizontal"
         };
         // getFacingFromTo; a vertical belt faces across its shafts.
         let along_z = start[0] == end[0];
@@ -870,7 +870,7 @@ mod tests {
         Chain {
             segments: (0..len as i32).map(|z| [0, 0, -z]).collect(),
             facing: [0, 0, -1],
-            slope: Slope::Nokortal,
+            slope: Slope::Horizontal,
         }
     }
 
@@ -916,7 +916,7 @@ mod tests {
                 *p,
                 Segment {
                     facing: [0, 0, -1],
-                    slope: Slope::Nokortal,
+                    slope: Slope::Horizontal,
                     part,
                 },
             );

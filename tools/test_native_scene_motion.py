@@ -688,7 +688,7 @@ def corpus():
                     op('sprint',True),op('ack_attributes'),op('tick',vec((0,0,1))),
                     op('ack_attributes'),op('tick',vec((0,0,1))),op('sprint',False),op('tick',vec((0,0,1)))])
     # Native LivingEntity.aiStep drives repeated held/released jumps and the
-    # player-specific nokortal velocity threshold, including delay boundaries.
+    # player-specific horizontal velocity threshold, including delay boundaries.
     for start in [(25,4,25),(-11,4,0),(-7,4,26),(0,18,0)]:
         for delay in [-1,0,1,9,10,11]:
             ops=[op('speed',single(.1)),op('delay',delay),op('jumping',True)]

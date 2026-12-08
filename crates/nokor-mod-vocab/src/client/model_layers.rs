@@ -509,7 +509,7 @@ impl LayerDefinition {
 pub struct ModelVertex {
     /// The vertex position, in texels.
     pub pos: [f32; 3],
-    /// Nokortal texture coordinate.
+    /// Horizontal texture coordinate.
     pub u: f32,
     /// Vertical texture coordinate.
     pub v: f32,

@@ -76,10 +76,10 @@ BaseSpawner.setEntityData	port	crates/nokor-client/src/mobs/spawner.rs::Spawner:
 BaseSpawner.getOrCreateDisplayEntity	port	crates/nokor-client/src/game/mobs/spawner.rs::Game::update_spawner_display	display mob made per spawner from its next spawn data
 BaseSpawner.onEventTriggered	port	crates/nokor-client/src/mobs/spawner.rs::Spawner::client_event	block event 1 resets the client's delay
 BaseSpawner.getOrCreateNextSpawnData	port	crates/nokor-client/src/mobs/spawner.rs::Spawner::next_or_create	next spawn data picked once and kept
-Level.isInWorldBounds	port	crates/nokor-world/src/level/update.rs::Sim::is_in_valid_bounds	height and nokortal range
+Level.isInWorldBounds	port	crates/nokor-world/src/level/update.rs::Sim::is_in_valid_bounds	height and horizontal range
 Level.isInValidBounds	port	crates/nokor-world/src/level/update.rs::Sim::is_in_valid_bounds	chunk-level bounds folded into the same range
-Level.isInWorldBoundsNokortal	inline	crates/nokor-world/src/level/update.rs::Sim::is_in_valid_bounds	the -30000000..30000000 test
-Level.isInValidBoundsNokortal	inline	crates/nokor-world/src/level/update.rs::Sim::is_in_valid_bounds	chunk validity folded into the block range
+Level.isInWorldBoundsHorizontal	inline	crates/nokor-world/src/level/update.rs::Sim::is_in_valid_bounds	the -30000000..30000000 test
+Level.isInValidBoundsHorizontal	inline	crates/nokor-world/src/level/update.rs::Sim::is_in_valid_bounds	chunk validity folded into the block range
 Level.getChunk	missing		unsure: no getter for a full chunk object found; block reads go through World::block
 Level.getFluidState	port	crates/nokor-client/src/game.rs::Column::state	gap: minor: the isInValidBounds check is not repeated here
 Level.isDarkOutside	port	crates/nokor-client/src/game/blocks/level_access.rs::GameLevel::sky_darken	gap: minor: the sky darkness value; the fixed-time dimension check is not here
@@ -105,7 +105,7 @@ BlockGetter.forEachBlockIntersectedBetween	port	crates/nokor-core/src/geometry/s
 BlockGetter.addCollisionsAlongTravel	inline	crates/nokor-client-render/src/collisions.rs::SceneCollisions::resolve_with_context	gap: minor: the shape list along the path is built inside the resolver
 BlockGetter.getFurthestCorner	port	crates/nokor-core/src/geometry/sweep.rs::furthest_corner
 ChunkPos.maxFromRegion	missing		unsure: region scan bound in IOWorker; not checked against save.rs
-ChunkPos.isValid	inline	crates/nokor-world/src/level/update.rs::Sim::is_in_valid_bounds	nokortal chunk range folded into the block range
+ChunkPos.isValid	inline	crates/nokor-world/src/level/update.rs::Sim::is_in_valid_bounds	horizontal chunk range folded into the block range
 ChunkPos.hash	skip:java		hash code for ColumnPos keys
 ChunkPos.getRegionX	port	crates/nokor-core/src/position.rs::ChunkPos::region
 ChunkPos.getRegionZ	port	crates/nokor-core/src/position.rs::ChunkPos::region

@@ -363,7 +363,7 @@ impl Launcher {
             .cursor_pointer()
             .when(open, |d| d.bg(gpui::black().opacity(0.2)))
             .hover(|s| s.bg(gpui::black().opacity(0.2)))
-            .child(ui::icon("more-nokortal", 20., glyph))
+            .child(ui::icon("more-horizontal", 20., glyph))
             .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                 cx.stop_propagation();
                 if !this.closed_by_this_press(event) {
@@ -759,7 +759,7 @@ impl Launcher {
             })
             .group_hover("folder-group", |s| s.w(px(36.)).mr(px(8.)).opacity(1.))
             .hover(|s| s.bg(white(fill::SELECTED)))
-            .child(ui::icon("more-nokortal", 20., white(ink::STRONG)))
+            .child(ui::icon("more-horizontal", 20., white(ink::STRONG)))
             .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
                 if !this.closed_by_this_press(event) {
                     this.home_menu = match this.home_menu {

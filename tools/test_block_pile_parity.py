@@ -42,7 +42,7 @@ def corpus(facts, placement):
         yield case(fallback=get(fallback), origin=[-17, y, -33], seed=seed)
     for x, z, seed in itertools.product([2147483647, -2147483648], [2147483647, -2147483648], range(8)):
         yield case(origin=[x, 64, z], seed=seed)
-    # One overflowing nokortal dimension produces a negative native iterator
+    # One overflowing horizontal dimension produces a negative native iterator
     # count; injected failures terminate after a finite matching prefix.
     for x, z in [(2147483647, 0), (0, -2147483648)]:
         for fail in [0, 1, 3]:

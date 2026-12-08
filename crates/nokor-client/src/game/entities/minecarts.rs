@@ -135,7 +135,7 @@ pub(super) struct Minecart {
     /// `AbstractMinecart.onRails`: transitions into rails need a position snap.
     pub(super) on_rails: bool,
     pub(super) on_ground: bool,
-    pub(super) nokortal_collision: bool,
+    pub(super) horizontal_collision: bool,
     pub(super) fall_distance: f64,
     /// The squared speed `MinecartTNT.causeFallDamage` blows up with, set by
     /// a landing of three blocks or more and taken by the cart's next tick
@@ -375,7 +375,7 @@ pub(super) fn cart_push_from(feet: Vec3, cart: Vec3) -> Option<(f64, f64)> {
 }
 /// `MinecartFurnace.calculateNewPushAlong`: project the push onto movement.
 fn push_along(push: Vec3, movement: Vec3) -> Vec3 {
-    if push.nokortal_distance_squared() > 1.0e-4 && movement.nokortal_distance_squared() > 0.001
+    if push.horizontal_distance_squared() > 1.0e-4 && movement.horizontal_distance_squared() > 0.001
     {
         push.projected_on(movement).normalize().scale(push.length())
     } else {
@@ -528,7 +528,7 @@ impl Minecart {
             flipped: false,
             on_rails: false,
             on_ground: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
             fall_distance: 0.0,
             fall_blast: None,
             stuck: Vec3::ZERO,
@@ -567,7 +567,7 @@ impl Minecart {
             Vec3::new(p.x + w, p.y + HEIGHT, p.z + w),
         )
     }
-    fn nokortal(&self) -> f64 {
+    fn horizontal(&self) -> f64 {
         self.velocity.x.hypot(self.velocity.z)
     }
     /// `AbstractContainerMenu.getRedstoneSignalFromContainer` of `slots`.
@@ -697,7 +697,7 @@ impl Game<'_> {
     }
     /// `AbstractMinecart.canCollideWith`, for `Entity.collide`'s `getEntityCollisions`:
     /// `AbstractBoat.canVehicleCollide` takes any other cart, boat, shulker or pushable mob and
-    /// player, except one riding this cart. A cart that runs into one has a nokortal
+    /// player, except one riding this cart. A cart that runs into one has a horizontal
     /// collision, which sets a TNT minecart off.
     pub(super) fn cart_entity_collisions(&self, c: &Minecart) -> Vec<Aabb> {
         let near = c.bounds().inflate(Vec3::new(2.0, 2.0, 2.0));
@@ -841,7 +841,7 @@ impl Game<'_> {
             xd = -xd;
             zd = -zd;
         }
-        let pow = c.nokortal().min(2.0);
+        let pow = c.horizontal().min(2.0);
         c.velocity = Vec3::new(pow * xd / length, c.velocity.y, pow * zd / length);
         if ridden
             && (intent[0] != 0.0 || intent[1] != 0.0)
@@ -852,7 +852,7 @@ impl Game<'_> {
             halt = false;
         }
         if halt {
-            if c.nokortal() < 0.03 {
+            if c.horizontal() < 0.03 {
                 c.velocity = Vec3::ZERO;
             } else {
                 c.velocity = Vec3::new(c.velocity.x * 0.5, 0.0, c.velocity.z * 0.5);
@@ -899,7 +899,7 @@ impl Game<'_> {
             old,
         ) {
             let speed = (old[1] - new[1]) * 0.05;
-            let h = c.nokortal();
+            let h = c.horizontal();
             if h > 0.0 {
                 c.velocity.x *= (h + speed) / h;
                 c.velocity.z *= (h + speed) / h;
@@ -908,7 +908,7 @@ impl Game<'_> {
         }
         let (xn, zn) = (c.position.x.floor() as i32, c.position.z.floor() as i32);
         if xn != pos[0] || zn != pos[2] {
-            let h = c.nokortal();
+            let h = c.horizontal();
             c.velocity = Vec3::new(
                 h * f64::from(xn - pos[0]),
                 c.velocity.y,
@@ -916,7 +916,7 @@ impl Game<'_> {
             );
         }
         if power {
-            let h = c.nokortal();
+            let h = c.horizontal();
             if h > 0.01 {
                 c.velocity.x += c.velocity.x / h * 0.06;
                 c.velocity.z += c.velocity.z / h * 0.06;
@@ -1053,13 +1053,13 @@ impl Game<'_> {
         let delta = old.vector_to(c.position);
         let length = delta.length();
         if length > f64::from(1.0e-5_f32) {
-            if delta.nokortal_distance_squared() > f64::from(1.0e-5_f32) {
+            if delta.horizontal_distance_squared() > f64::from(1.0e-5_f32) {
                 let yaw = 180.0 - java_degrees(delta.z, delta.x) as f32
                     + if c.flipped { 180.0 } else { 0.0 };
                 let pitch = if c.on_ground && !c.on_rails {
                     0.0
                 } else {
-                    (90.0 - java_degrees(delta.nokortal_distance(), delta.y) as f32)
+                    (90.0 - java_degrees(delta.horizontal_distance(), delta.y) as f32)
                         * if c.flipped { -1.0 } else { 1.0 }
                 };
                 Self::set_cart_rotation(c, yaw, pitch);
@@ -1071,7 +1071,7 @@ impl Game<'_> {
                 };
             }
             Self::record_cart_step(c, length.min(self.max_speed_new(c)) as f32);
-        } else if initial.nokortal_distance_squared() > 0.0 {
+        } else if initial.horizontal_distance_squared() > 0.0 {
             Self::record_cart_step(c, 1.0);
         }
     }
@@ -1160,14 +1160,14 @@ impl Game<'_> {
                 self.activate_cart(c, rail.powered);
             }
             let ridden = self.cart_is_vehicle(c.id);
-            let initial_h = c.velocity.nokortal_distance();
+            let initial_h = c.velocity.horizontal_distance();
             let mut v = Vec3::new(c.velocity.x, 0.0, c.velocity.z);
             // calculateSlopeSpeed (once per tick): the slide grows with the
             // speed, so a descending cart keeps its pace.
             if !slope_done {
                 let slide =
                     0.0078125_f64.max(initial_h * 0.02) * if c.in_water { 0.2 } else { 1.0 };
-                let before = v.nokortal_distance_squared();
+                let before = v.horizontal_distance_squared();
                 match rail.shape {
                     Shape::AscendingEast => v.x -= slide,
                     Shape::AscendingWest => v.x += slide,
@@ -1175,7 +1175,7 @@ impl Game<'_> {
                     Shape::AscendingSouth => v.z -= slide,
                     _ => {}
                 }
-                slope_done = v.nokortal_distance_squared() != before;
+                slope_done = v.horizontal_distance_squared() != before;
                 if !slope_done {
                     v = Vec3::new(c.velocity.x, 0.0, c.velocity.z);
                 }
@@ -1190,7 +1190,7 @@ impl Game<'_> {
                     .normalize()
                     .scale(0.001);
                 let pushed = v.add_vector(input);
-                if pushed.nokortal_distance_squared() != v.nokortal_distance_squared() {
+                if pushed.horizontal_distance_squared() != v.horizontal_distance_squared() {
                     v = pushed;
                     halted = true;
                 }
@@ -1226,13 +1226,13 @@ impl Game<'_> {
                         v = dir.scale(len + 0.2);
                     }
                 }
-                boosted = v.nokortal_distance_squared() != before.nokortal_distance_squared();
+                boosted = v.horizontal_distance_squared() != before.horizontal_distance_squared();
                 if !boosted {
                     v = before;
                 }
             }
             c.velocity = v;
-            let new_h = v.nokortal_distance();
+            let new_h = v.horizontal_distance();
             movement_left = if first {
                 new_h
             } else {
@@ -1299,7 +1299,7 @@ impl Game<'_> {
             old.add_vector(movement.normalize().scale(movement_left))
         };
         if out_pos.distance(old) <= new_pos.distance(old) {
-            movement_left = out_pos.vector_to(new_pos).nokortal_distance();
+            movement_left = out_pos.vector_to(new_pos).horizontal_distance();
             new_pos = out_pos;
         } else {
             movement_left = 0.0;
@@ -1553,7 +1553,7 @@ impl Game<'_> {
                     self.particles
                         .add(&ParticleOptions::simple(ParticleType::Smoke), at, [0.0; 3]);
                 } else if c.fuse == 0 {
-                    // explode(nokortalDistanceSqr()): a rising cart's
+                    // explode(horizontalDistanceSqr()): a rising cart's
                     // vertical speed adds nothing.
                     let speed = c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z;
                     if self.explode_cart(c, speed) {
@@ -1565,8 +1565,8 @@ impl Game<'_> {
                 // (Entity.restituteMovementAfterCollisions) and no track step puts
                 // them back: a head-on stop leaves nothing, a diagonal one keeps
                 // the free axis (#11380).
-                let speed = c.velocity.nokortal_distance_squared();
-                if tnt_ignites_by_collision(c.nokortal_collision, speed)
+                let speed = c.velocity.horizontal_distance_squared();
+                if tnt_ignites_by_collision(c.horizontal_collision, speed)
                     && self.explode_cart(c, speed)
                 {
                     return false;
@@ -2099,7 +2099,7 @@ impl Game<'_> {
             .map(|c| CartSound {
                 id: c.id,
                 position: [c.position.x, c.position.y, c.position.z],
-                // Vec3.nokortalDistance.
+                // Vec3.horizontalDistance.
                 speed: (c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z).sqrt(),
             })
             .collect();
@@ -3093,8 +3093,8 @@ fn cart_is_destroyed(creative: bool, damage: f32, ignites_tnt: bool) -> bool {
 
 /// `MinecartTNT.tick`'s collision detonation: a cart still moving at a tenth
 /// of a block a tick or more when a block stops it blows up.
-fn tnt_ignites_by_collision(nokortal_collision: bool, speed_sqr: f64) -> bool {
-    nokortal_collision && speed_sqr >= 0.009_999_999_776_482_582
+fn tnt_ignites_by_collision(horizontal_collision: bool, speed_sqr: f64) -> bool {
+    horizontal_collision && speed_sqr >= 0.009_999_999_776_482_582
 }
 
 /// NewMinecartBehavior's `(float) (Math.atan2(y, x) * 180.0 / Math.PI)` before
@@ -3367,7 +3367,7 @@ mod tnt_impact_tests {
     #[ignore = "needs prepared resources in NOKOR_TEST_RESOURCES"]
     fn a_cart_on_a_slope_presses_a_plate_at_its_temporary_position() {
         // OldMinecartBehavior.moveAlongTrack places the cart at the rail's top
-        // height, moves it nokortally (Entity.move records the step) and settles
+        // height, moves it horizontally (Entity.move records the step) and settles
         // it on the slope; the tick's applyEffectsFromBlocks still sweeps the step.
         let mut resources = None;
         let mut game = crate::game::game_tests::tests::server_game(&mut resources);

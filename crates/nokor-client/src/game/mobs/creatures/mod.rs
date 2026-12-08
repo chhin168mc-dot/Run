@@ -2737,12 +2737,12 @@ impl Game<'_> {
                         }
                     };
                     if hurt {
-                        let nokortal = 2.5 * (1.0 - resistance);
+                        let horizontal = 2.5 * (1.0 - resistance);
                         let vertical = 0.5 * (1.0 - resistance);
                         let velocity = [
-                            direction[0] * nokortal,
+                            direction[0] * horizontal,
                             direction[1] * vertical,
-                            direction[2] * nokortal,
+                            direction[2] * horizontal,
                         ];
                         self.handle_mob_events(vec![MobEvent::Push { target, velocity }])?;
                     }
@@ -13342,7 +13342,7 @@ mod h169_glide_travel_tests {
             game.update_chunk_tickets();
             game.tick_creature_entities().unwrap();
             let m = &game.mobs[index];
-            assert!(m.nokortal_collision, "actual wall collision");
+            assert!(m.horizontal_collision, "actual wall collision");
             assert!(m.position.x > 4.5 && m.position.x < 6.0);
             assert_eq!(m.velocity.x, 0.0, "resolved collision, no damage knockback");
             assert_eq!(m.health, 3.0, "(2 - 0) * 10 - 3, bypassing the real armor");

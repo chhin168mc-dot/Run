@@ -37,7 +37,7 @@ pub enum PickerStep {
     AskInputType {
         event_slot: usize,
     },
-    /// Step 2a: Full Nokortally Scrollable 104-Key PC Keyboard Dialog.
+    /// Step 2a: Full Horizontally Scrollable 104-Key PC Keyboard Dialog.
     Keyboard {
         event_slot: usize,
     },
@@ -67,7 +67,7 @@ pub struct Editor {
     pub props_tab: usize,
     /// Active event picker dialog state.
     pub picker_step: PickerStep,
-    /// Nokortal scroll offset (in dp) for the full PC keyboard picker dialog.
+    /// Horizontal scroll offset (in dp) for the full PC keyboard picker dialog.
     pub kb_scroll_x: f32,
     /// Whether the floating pod is expanded to show Undo / Redo / Properties / Add / Save pills.
     pub pod_expanded: bool,

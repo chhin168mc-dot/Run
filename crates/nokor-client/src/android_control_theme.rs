@@ -331,7 +331,7 @@ fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
             (in_tab || in_body) && !in_inner
         }
         Icon::Settings => {
-            // Nokortal tuning sliders with circular knobs matching the screenshot's Settings icon.
+            // Horizontal tuning sliders with circular knobs matching the screenshot's Settings icon.
             let track1 = seg_dist(u, v, 0.16, 0.33, 0.84, 0.33) <= 0.048;
             let track2 = seg_dist(u, v, 0.16, 0.67, 0.84, 0.67) <= 0.048;
             let knob1 = ((u - 0.36).powi(2) + (v - 0.33).powi(2)).sqrt() <= 0.125;
@@ -448,7 +448,7 @@ fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
             top || bot
         }
         Icon::MenuEquals => {
-            // Sleek floating control-hub icon: two nokortal tracks with circular slider knobs.
+            // Sleek floating control-hub icon: two horizontal tracks with circular slider knobs.
             let top_bar = seg_dist(u, v, 0.16, 0.35, 0.84, 0.35) <= 0.058;
             let bot_bar = seg_dist(u, v, 0.16, 0.65, 0.84, 0.65) <= 0.058;
             let top_knob = ((u - 0.64).powi(2) + (v - 0.35).powi(2)).sqrt() <= 0.135;
@@ -814,7 +814,7 @@ impl<'a> Ui<'a> {
             dpi.clamp(0.65, 4.5)
         };
         // Ensure landscape viewports always have at least 410-440dp of vertical breathing room
-        // and 760-880dp of nokortal width even on high-density (3.0-3.5x) screens.
+        // and 760-880dp of horizontal width even on high-density (3.0-3.5x) screens.
         let max_safe_density = if ph > pw {
             (pw / 340.0).max(1.0)
         } else {
@@ -1670,7 +1670,7 @@ impl<'a> Ui<'a> {
                     self.fill(x, y + i as f32 * bh, w, bh + 0.6, sample(t));
                 }
             }
-            GradientDirection::Nokortal => {
+            GradientDirection::Horizontal => {
                 let bw = w / bands as f32;
                 for i in 0..bands {
                     let t = (i as f32 + 0.5) / bands as f32;
@@ -2214,7 +2214,7 @@ impl BackgroundMode {
 pub enum GradientDirection {
     #[default]
     Vertical,
-    Nokortal,
+    Horizontal,
     DiagonalDown,
     DiagonalUp,
 }
@@ -2222,7 +2222,7 @@ pub enum GradientDirection {
 impl GradientDirection {
     pub const ALL: [Self; 4] = [
         Self::Vertical,
-        Self::Nokortal,
+        Self::Horizontal,
         Self::DiagonalDown,
         Self::DiagonalUp,
     ];
@@ -2230,7 +2230,7 @@ impl GradientDirection {
     pub fn label(self) -> &'static str {
         match self {
             Self::Vertical => "Top → Bottom",
-            Self::Nokortal => "Left → Right",
+            Self::Horizontal => "Left → Right",
             Self::DiagonalDown => "Diagonal ↘",
             Self::DiagonalUp => "Diagonal ↗",
         }
@@ -2238,8 +2238,8 @@ impl GradientDirection {
 
     pub fn next(self) -> Self {
         match self {
-            Self::Vertical => Self::Nokortal,
-            Self::Nokortal => Self::DiagonalDown,
+            Self::Vertical => Self::Horizontal,
+            Self::Horizontal => Self::DiagonalDown,
             Self::DiagonalDown => Self::DiagonalUp,
             Self::DiagonalUp => Self::Vertical,
         }

@@ -990,7 +990,7 @@ struct ScrollAxis {
 #[derive(Debug, Copy, Clone)]
 enum ScrollOrientation {
     Vertical,
-    Nokortal,
+    Horizontal,
 }
 
 impl Device {
@@ -1007,7 +1007,7 @@ impl Device {
                     scroll_axes.push((info.number, ScrollAxis {
                         increment: info.increment,
                         orientation: match info.scroll_type {
-                            ffi::XIScrollTypeNokortal => ScrollOrientation::Nokortal,
+                            ffi::XIScrollTypeHorizontal => ScrollOrientation::Horizontal,
                             ffi::XIScrollTypeVertical => ScrollOrientation::Vertical,
                             _ => unreachable!(),
                         },

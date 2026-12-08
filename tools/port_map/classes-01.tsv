@@ -7,7 +7,7 @@ AbstractDragonPhaseInstance.getTurnSpeed	inline	crates/nokor-client/src/game/mob
 DragonChargePlayerPhase.doServerTick	inline	crates/nokor-client/src/game/mobs/dragon.rs::Game::tick_phase	Charging arm: 10-tick countdown once close; gap: minor: no collision re-target
 DragonDeathPhase.doClientTick	inline	crates/nokor-client/src/game/mobs/dragon.rs::Game::tick_dragon_death	gap: player: the phase's explosion puff every 10 ticks through the whole dying flight is missing; only the tickDeath bursts at 180 to 200 are drawn
 DragonDeathPhase.doServerTick	inline	crates/nokor-client/src/game/mobs/dragon.rs::Game::tick_phase	Dying arm sets health 1 or 0; gap: minor: egg found with the leaves-excluded heightmap, vanilla uses MOTION_BLOCKING
-DragonHoldingPatternPhase.doServerTick	inline	crates/nokor-client/src/game/mobs/dragon.rs::Game::tick_phase	Holding arm; gap: minor: nokortal and vertical collision re-target not tracked (always false)
+DragonHoldingPatternPhase.doServerTick	inline	crates/nokor-client/src/game/mobs/dragon.rs::Game::tick_phase	Holding arm; gap: minor: horizontal and vertical collision re-target not tracked (always false)
 DragonHoldingPatternPhase.findNewTarget	inline	crates/nokor-client/src/game/mobs/dragon.rs::Game::tick_phase	Holding arm: landing roll, strafe pick by egg distance, ring path
 DragonHoldingPatternPhase.navigateToNextPathNode	port	crates/nokor-client/src/game/mobs/dragon.rs::Game::next_target
 DragonHoldingPatternPhase.onCrystalDestroyed	inline	crates/nokor-client/src/game/mobs/dragon.rs::Game::destroy_crystal	sets strafe_request for the killer or the nearest; tick_phase strafes from Holding only
@@ -90,9 +90,9 @@ LargeFireball.onHit	port	crates/nokor-client/src/game/mobs/creatures/mod.rs::Gam
 LargeFireball.onHitEntity	port	crates/nokor-client/src/game/mobs/creatures/mod.rs::Game::projectile_hit	LargeFireball arm: 6 damage to the entity
 SmallFireball.onHitEntity	port	crates/nokor-client/src/game/mobs/creatures/mod.rs::Game::projectile_hit	SmallFireball arm: ignites for 5 seconds and deals 5 damage
 AbstractThrownPotion.affectEntitiesAround	port	crates/nokor-client/src/game/blocks/splash_water.rs::Game::affect_entities_around	water potion in the potion's (4, 2, 4) box: 1 indirect-magic damage to water-sensitive mobs, put out burning mobs, players and armor stands, then Axolotl.rehydrate
-AbstractThrownPotion.calculateNokortalHurtKnockbackDirection	inline	crates/nokor-client/src/mobs.rs::Mob::damage_with	the splash hurt is `Damage::indirect_magic` from the potion position and the hurt pushes away from the source position
+AbstractThrownPotion.calculateHorizontalHurtKnockbackDirection	inline	crates/nokor-client/src/mobs.rs::Mob::damage_with	the splash hurt is `Damage::indirect_magic` from the potion position and the hurt pushes away from the source position
 AbstractThrownPotion.douseFire	port	crates/nokor-client/src/game/blocks/splash_water.rs::Game::douse_fire	fire blocks break without drops, lit candles and campfires go out (campfire with level event 1009 and the block-change game event, sourced from the potion's owner through `CampfireBlock.douse`)
-AbstractThrownPotion.onHitBlock	port	crates/nokor-client/src/game/blocks/splash_water.rs::Game::potion_hit_block	a potion in #douses_fire puts out the cell in front of the face it hit, the block it hit and the four nokortal neighbours of the cell in front
+AbstractThrownPotion.onHitBlock	port	crates/nokor-client/src/game/blocks/splash_water.rs::Game::potion_hit_block	a potion in #douses_fire puts out the cell in front of the face it hit, the block it hit and the four horizontal neighbours of the cell in front
 Snowball.getParticle	port	crates/nokor-client/src/game/mobs/creatures/mod.rs::Game::item_burst	snowball item burst on break
 Snowball.handleEntityEvent	port	crates/nokor-client/src/game/mobs/creatures/mod.rs::Game::thrown_break_event	break event 3 for thrown items
 Snowball.onHit	inline	crates/nokor-client/src/game/mobs/creatures/mod.rs::Game::projectile_hit	Snowball arm: 3 damage to blazes, then the break burst
@@ -118,7 +118,7 @@ MinecartCommandBlock.MinecartCommandBase.onUpdated	inline	crates/nokor-client/sr
 MinecartFurnace.addAdditionalSaveData	port	crates/nokor-client/src/game/entities/minecarts.rs::Minecart::to_nbt
 MinecartFurnace.addFuel	inline	crates/nokor-client/src/game/entities/minecarts.rs::Game::interact_cart	furnace arm: coal or charcoal adds 3600 ticks of fuel up to 32000
 MinecartFurnace.applyNaturalSlowdown	port	crates/nokor-client/src/game/entities/minecarts.rs::Game::natural_slowdown
-MinecartFurnace.calculateNewPushAlong	port	crates/nokor-client/src/game/entities/minecarts.rs::push_along	the push projected on the movement when both nokortal lengths pass 1.0E-4 and 0.001, else the push; the slow path and the cart tick both call it
+MinecartFurnace.calculateNewPushAlong	port	crates/nokor-client/src/game/entities/minecarts.rs::push_along	the push projected on the movement when both horizontal lengths pass 1.0E-4 and 0.001, else the push; the slow path and the cart tick both call it
 MinecartFurnace.getDefaultDisplayBlockState	port	crates/nokor-client/src/game/entities/minecarts.rs::Game::display_state	lit furnace while it has fuel
 MinecartFurnace.getMaxSpeed	port	crates/nokor-client/src/game/entities/minecarts.rs::Game::max_speed	half speed on land, three quarters of 0.2 in water
 MinecartFurnace.interact	inline	crates/nokor-client/src/game/entities/minecarts.rs::Game::interact_cart	furnace arm

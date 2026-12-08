@@ -863,7 +863,7 @@ public final class VanillaDispenserOracle {
      * statistics follow.
      */
     /** Actual Player.attack, including skipAttackInteraction and its accepted-hurt tail.
-     * Only attacker exhaustion, nokortal movement, sprint state and cooldown are compared.
+     * Only attacker exhaustion, horizontal movement, sprint state and cooldown are compared.
      */
     static List<String> specialAttack(VanillaBlockUpdateOracle.World w, JsonObject op) throws Exception {
         // Bind the inherited level field to the already allocated, inert harness

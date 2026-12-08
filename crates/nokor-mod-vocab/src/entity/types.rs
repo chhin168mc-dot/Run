@@ -433,7 +433,7 @@ pub enum GoalSpec {
         /// Pick flying destinations.
         flying: bool,
     },
-    /// `LookAtPlayerGoal(range, probability, onlyNokortal)`: the nearest
+    /// `LookAtPlayerGoal(range, probability, onlyHorizontal)`: the nearest
     /// player, the nearest mob with `mobs`, or only mobs of `only`'s
     /// species.
     LookAtPlayer {
@@ -442,7 +442,7 @@ pub enum GoalSpec {
         /// Chance, 0 to 1, each tick that the goal starts.
         probability: f32,
         /// Turn the head only sideways, never up or down.
-        only_nokortal: bool,
+        only_horizontal: bool,
         /// Also watch the nearest mob, not only the nearest player.
         mobs: bool,
         /// A mob type id (`minecraft:cow`) that restricts the mobs watched to that species.
@@ -811,21 +811,21 @@ pub enum Billboard {
     Fixed,
     /// Vertical.
     Vertical,
-    /// Nokortal.
-    Nokortal,
+    /// Horizontal.
+    Horizontal,
     /// Center.
     Center,
 }
 
 impl Billboard {
     /// Every constraint, in ordinal order.
-    pub const ALL: [Self; 4] = [Self::Fixed, Self::Vertical, Self::Nokortal, Self::Center];
-    /// `getSerializedName`: `fixed`, `vertical`, `nokortal` or `center`.
+    pub const ALL: [Self; 4] = [Self::Fixed, Self::Vertical, Self::Horizontal, Self::Center];
+    /// `getSerializedName`: `fixed`, `vertical`, `horizontal` or `center`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Fixed => "fixed",
             Self::Vertical => "vertical",
-            Self::Nokortal => "nokortal",
+            Self::Horizontal => "horizontal",
             Self::Center => "center",
         }
     }

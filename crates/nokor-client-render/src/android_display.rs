@@ -8,11 +8,11 @@ pub enum DisplayOption {
     Orientation,
     Rotation,
     Aspect,
-    SafeNokortal,
+    SafeHorizontal,
     SafeVertical,
-    InterfaceNokortal,
+    InterfaceHorizontal,
     InterfaceVertical,
-    ButtonsNokortal,
+    ButtonsHorizontal,
     ButtonsVertical,
 }
 
@@ -22,11 +22,11 @@ impl DisplayOption {
         Self::Orientation,
         Self::Rotation,
         Self::Aspect,
-        Self::SafeNokortal,
+        Self::SafeHorizontal,
         Self::SafeVertical,
-        Self::ButtonsNokortal,
+        Self::ButtonsHorizontal,
         Self::ButtonsVertical,
-        Self::InterfaceNokortal,
+        Self::InterfaceHorizontal,
         Self::InterfaceVertical,
     ];
 
@@ -50,11 +50,11 @@ impl DisplayOption {
             Self::Orientation => "nokorDisplayOrientation",
             Self::Rotation => "nokorDisplayRotation",
             Self::Aspect => "nokorDisplayAspect",
-            Self::SafeNokortal => "nokorSafeNokortal",
+            Self::SafeHorizontal => "nokorSafeHorizontal",
             Self::SafeVertical => "nokorSafeVertical",
-            Self::InterfaceNokortal => "nokorInterfaceNokortal",
+            Self::InterfaceHorizontal => "nokorInterfaceHorizontal",
             Self::InterfaceVertical => "nokorInterfaceVertical",
-            Self::ButtonsNokortal => "nokorButtonsNokortal",
+            Self::ButtonsHorizontal => "nokorButtonsHorizontal",
             Self::ButtonsVertical => "nokorButtonsVertical",
         }
     }
@@ -100,11 +100,11 @@ impl DisplayOption {
             Self::Orientation => "Orientation",
             Self::Rotation => "Rotation",
             Self::Aspect => "Aspect Ratio",
-            Self::SafeNokortal => "Nokortal Safe Margin",
+            Self::SafeHorizontal => "Horizontal Safe Margin",
             Self::SafeVertical => "Vertical Safe Margin",
-            Self::ButtonsNokortal => "Nokortal Button Margin",
+            Self::ButtonsHorizontal => "Horizontal Button Margin",
             Self::ButtonsVertical => "Vertical Button Margin",
-            Self::InterfaceNokortal => "Nokortal Menu Margin",
+            Self::InterfaceHorizontal => "Horizontal Menu Margin",
             Self::InterfaceVertical => "Vertical Menu Margin",
         }
     }
@@ -119,9 +119,9 @@ impl DisplayOption {
 
     pub const fn margin_preview(self) -> Option<SafeZone> {
         match self {
-            Self::SafeNokortal | Self::SafeVertical => Some(SafeZone::Hud),
-            Self::InterfaceNokortal | Self::InterfaceVertical => Some(SafeZone::Interface),
-            Self::ButtonsNokortal | Self::ButtonsVertical => Some(SafeZone::Buttons),
+            Self::SafeHorizontal | Self::SafeVertical => Some(SafeZone::Hud),
+            Self::InterfaceHorizontal | Self::InterfaceVertical => Some(SafeZone::Interface),
+            Self::ButtonsHorizontal | Self::ButtonsVertical => Some(SafeZone::Buttons),
             _ => None,
         }
     }

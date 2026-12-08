@@ -117,7 +117,7 @@ impl Game<'_> {
         result.position = [p.x, p.y, p.z];
         result.velocity = [v.x, v.y, v.z];
         result.on_ground = body.ground.on_ground;
-        result.nokortal_collision = body.collision.nokortal;
+        result.horizontal_collision = body.collision.horizontal;
         result.sprinting = body.sprinting;
         Some(result)
     }

@@ -17,7 +17,7 @@ AbstractLayout.AbstractChildWrapper.getWidth	skip:ui		padded child width, layout
 AbstractLayout.AbstractChildWrapper.setX	inline	crates/nokor-client/src/dialog_screen.rs::Layout::new	gap: minor: only centred alignment (0.5) is modelled; xAlignment and per-child padding are not
 AbstractLayout.AbstractChildWrapper.setY	inline	crates/nokor-client/src/dialog_screen.rs::Layout::new	gap: minor: only centred alignment (0.5) is modelled; yAlignment and per-child padding are not
 EqualSpacingLayout	skip:ui		equal-gap layout; its only user is WorldOptionsScreen, placing its buttons; layout only, no behaviour
-EqualSpacingLayout.Orientation	skip:ui		nokortal or vertical helpers of EqualSpacingLayout; layout only
+EqualSpacingLayout.Orientation	skip:ui		horizontal or vertical helpers of EqualSpacingLayout; layout only
 FrameLayout.arrangeElements	inline	crates/nokor-client/src/dialog_screen.rs::Layout::new	gap: minor: frame centring is done for the header title and the footer buttons only; no general minimum size
 FrameLayout.addChild	skip:ui		adds a child to the frame's list; no behaviour of its own
 FrameLayout.visitChildren	skip:ui		visits children for layout; no behaviour of its own

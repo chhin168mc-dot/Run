@@ -70,7 +70,7 @@ class Reader:
 
 
 def flags(v):
-    return {'on_ground': bool(v & 1), 'nokortal_collision': bool(v & 2)}
+    return {'on_ground': bool(v & 1), 'horizontal_collision': bool(v & 2)}
 
 
 def decode(name, data):

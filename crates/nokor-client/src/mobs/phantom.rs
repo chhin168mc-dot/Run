@@ -286,7 +286,7 @@ impl Goal for SweepAttack {
                     data: 0,
                 });
             }
-        } else if m.nokortal_collision || m.hurt_time > 0 {
+        } else if m.horizontal_collision || m.hurt_time > 0 {
             m.extra.flag = false;
         }
     }
@@ -306,7 +306,7 @@ fn wrap(d: f32) -> f32 {
 /// line.
 pub fn move_control(m: &mut Mob) {
     let mut speed = m.attrs.speed as f32;
-    if m.nokortal_collision {
+    if m.horizontal_collision {
         m.yaw += 180.0;
         speed = 0.1;
     }

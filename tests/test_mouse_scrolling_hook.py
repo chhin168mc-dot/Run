@@ -66,7 +66,7 @@ impl Game {
     }
 }
 #[test]
-fn nokortal_fractional_steps_and_context() {
+fn horizontal_fractional_steps_and_context() {
     let mut game = Game::new();
     game.wheel(MouseScrollDelta::LineDelta(0.25, 0.0)).unwrap();
     assert_eq!(game.selected, 4);

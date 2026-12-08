@@ -205,7 +205,7 @@ impl Game<'_> {
         for (i, kind) in processed.into_iter().rev() {
             self.fan_process_item(i, kind);
         }
-        // findAffectedHandlers: a depot in the current, or under it (a nokortal one).
+        // findAffectedHandlers: a depot in the current, or under it (a horizontal one).
         let limit = reach.ceil() as i32;
         for i in 1..=limit {
             let Some(kind) = self

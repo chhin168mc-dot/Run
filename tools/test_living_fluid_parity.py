@@ -20,7 +20,7 @@ def corpus():
     def bits(v):return struct.pack('>d',float(v)).hex()
     def single(v):return struct.pack('>f',float(v)).hex()
     def row(**kw):
-        f=dict(mode='fluid',input=[.4,0,.8],velocity=[.1,-.08,-.2],after_velocity=[.3,-.6,.9],fall=6,friction=.6,friction_modifier=1,drag_modifier=1,speed=.1,flying_speed=.02,yaw=37,ground=[True,True],climb=[False,False],scaffolding=False,suppress=False,player=False,nokortal=False,jumping=False,snow=False,after_nokortal=False,after_jumping=False,after_snow=False,powder_tag=False,boots=False,levitation=None,client=False,chunk=True,gravity=.08,y=64,min_y=-64,discard=False,omni=False,yaw_mutate=False,move_mutate=False,fail=-1)
+        f=dict(mode='fluid',input=[.4,0,.8],velocity=[.1,-.08,-.2],after_velocity=[.3,-.6,.9],fall=6,friction=.6,friction_modifier=1,drag_modifier=1,speed=.1,flying_speed=.02,yaw=37,ground=[True,True],climb=[False,False],scaffolding=False,suppress=False,player=False,horizontal=False,jumping=False,snow=False,after_horizontal=False,after_jumping=False,after_snow=False,powder_tag=False,boots=False,levitation=None,client=False,chunk=True,gravity=.08,y=64,min_y=-64,discard=False,omni=False,yaw_mutate=False,move_mutate=False,fail=-1)
         f.update(water=True,sprint=[False],slow_down=.8,efficiency=0,dolphin=False,lava_height=1,floatable_height=0,threshold=.4,free=False,vehicle=False,float_tag=False,free_mutate=False,falling=True,old_y=64,after_y=64)
         f.update(kw)
         for k in ['input','velocity','after_velocity']:f[k]=[bits(v) for v in f[k]]
@@ -43,15 +43,15 @@ def corpus():
                 for falling in [False,True]:yield row(mode='lava',lava_height=height,threshold=threshold,gravity=gravity,falling=falling,move_mutate=True)
     for mode in ['water','lava','fluid','jump','float']:
         for mask in range(256):
-            f={k:bool(mask&(1<<i)) for i,k in enumerate(['water','after_nokortal','free','vehicle','float_tag','dolphin','move_mutate','free_mutate'])}
-            yield row(mode=mode,**f,climb=[True],floatable_height=1,threshold=.4,nokortal=f['after_nokortal'])
+            f={k:bool(mask&(1<<i)) for i,k in enumerate(['water','after_horizontal','free','vehicle','float_tag','dolphin','move_mutate','free_mutate'])}
+            yield row(mode=mode,**f,climb=[True],floatable_height=1,threshold=.4,horizontal=f['after_horizontal'])
     for mode in ['water','lava','fluid','jump','float']:
         for fail in range(-1,30):
             for water in [False,True]:
                 for free in [False,True]:
-                    for shallow in [False,True]:yield row(mode=mode,fail=fail,water=water,free=free,lava_height=.1 if shallow else 2,vehicle=True,float_tag=True,floatable_height=1,move_mutate=True,free_mutate=True,nokortal=True,after_nokortal=True,climb=[True])
+                    for shallow in [False,True]:yield row(mode=mode,fail=fail,water=water,free=free,lava_height=.1 if shallow else 2,vehicle=True,float_tag=True,floatable_height=1,move_mutate=True,free_mutate=True,horizontal=True,after_horizontal=True,climb=[True])
     rng=random.Random(0x464c554944)
-    flags=['water','nokortal','after_nokortal','dolphin','vehicle','float_tag','free','move_mutate','free_mutate','falling','player','yaw_mutate']
+    flags=['water','horizontal','after_horizontal','dolphin','vehicle','float_tag','free','move_mutate','free_mutate','falling','player','yaw_mutate']
     vectors=[[.3,-.08,.7],[-0.0,-0.0,-0.0],[1,float('nan'),2],[float('inf'),-float('inf'),0],[.005,.003,.01]]
     for _ in range(10000):
         f={k:bool(rng.randrange(2)) for k in flags}

@@ -821,7 +821,7 @@ and teleportation remain pending.
 Bonus chest generation now independently shuffles the chunk's X and Z columns,
 searches motion-blocking-no-leaves heights and checks air or empty collision.
 After a chest write it looks up a randomizable container, consuming a loot seed
-only when one exists, then checks torch survival in native nokortal order.
+only when one exists, then checks torch survival in native horizontal order.
 Rejected writes retain the subsequent entity and torch operations.
 
 The [bonus-chest comparison](../benchmarks/rust-bonus-chest-2026-10-06/scoped-parity.json)
@@ -884,7 +884,7 @@ postprocessing execution, lighting and live-world effects remain pending.
 
 ## Generation write radii
 
-Feature access can now apply the generation step's nokortal write radius before
+Feature access can now apply the generation step's horizontal write radius before
 calling the mutation policy. Ordinary writes and destruction share the guard;
 queries and tick scheduling retain their independent routing. The predicate uses
 Java wrapping subtraction and absolute value, including integer-minimum cases.
@@ -928,10 +928,10 @@ and generation-time destruction shares the write guard.
 
 The [upgrade-height comparison](../benchmarks/rust-feature-region-upgrade-height-2026-10-06/scoped-parity.json)
 matches **29,247,433 lines per reference JAR**, including **10,098 height cases**,
-20,125 nokortal zone cases and all 192 resident fixtures. The reference calls
+20,125 horizontal zone cases and all 192 resident fixtures. The reference calls
 actual `WorldGenRegion.ensureCanWrite` with a native ProtoChunk before and after
 installing below-zero upgrade data. Direct write probes cover boundary and extreme
-heights, ordinary/upgrading modes and nokortal rejection. Five focused Rust
+heights, ordinary/upgrading modes and horizontal rejection. Five focused Rust
 region tests, all-target Clippy and both Python fixture tests passed for that
 checkpoint. Subsequent work below adds resident upgrade metadata, cleanup,
 bedrock transformations and live center-chunk write policy. Automatic upgrade

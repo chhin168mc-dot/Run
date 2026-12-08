@@ -42,7 +42,7 @@ TeamMsgCommand.sendMessage	port	crates/nokor-client/src/game/administration/comm
 TeleportCommand.register	port	crates/nokor-command/src/vanilla.rs::registered	teleport and tp nodes
 TeleportCommand.teleportToPos	port	crates/nokor-client/src/game/administration/commands/mod.rs::Game::cmd_teleport	location arm
 TeleportCommand.getRelatives	inline	crates/nokor-client/src/game/administration/commands/mod.rs::Game::cmd_teleport	relative coords resolved from the source up front; same end position
-TeleportCommand.performTeleport	port	crates/nokor-client/src/game/administration/commands/mod.rs::Game::teleport_to_in_level	gap: minor: zeroes all velocity and clears on_ground for a player; vanilla keeps nokortal motion, sets on_ground, stops mob navigation, skips Y reset while fall-flying
+TeleportCommand.performTeleport	port	crates/nokor-client/src/game/administration/commands/mod.rs::Game::teleport_to_in_level	gap: minor: zeroes all velocity and clears on_ground for a player; vanilla keeps horizontal motion, sets on_ground, stops mob navigation, skips Y reset while fall-flying
 TickCommand.nanosToMilisString	port	crates/nokor-client/src/game/administration/commands/misc.rs::millis	one-decimal millisecond string
 TickCommand.setTickingRate	port	crates/nokor-client/src/game/administration/commands/misc.rs::Game::cmd_tick	tick.rate arm
 TickCommand.step	port	crates/nokor-client/src/game/administration/commands/misc.rs::Game::cmd_tick	tick.step arm

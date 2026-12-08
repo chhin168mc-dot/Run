@@ -97,7 +97,7 @@ DebugEntityNameGenerator.getEntityName	skip:debug		debug name for entities
 ServerboundBlockEntityTagQueryPacket.write	port	crates/nokor-protocol/src/buf.rs::write	packet! BlockEntityTagQuery {transaction VarInt, pos Pos}
 ServerboundEntityTagQueryPacket.write	port	crates/nokor-protocol/src/buf.rs::write	packet! EntityTagQuery {transaction VarInt, entity VarInt}
 ServerboundJigsawGeneratePacket.write	port	crates/nokor-protocol/src/buf.rs::write	packet! JigsawGenerate {pos Pos, levels VarInt, keep_jigsaws Bool}; the jigsaw screen's Generate button builds it (jigsaw_edit.rs::JigsawEditor::generate_packet)
-ServerboundMovePlayerPacket.packFlags	inline	crates/nokor-client/src/player_sync.rs::PositionSender::update	on-ground and nokortal-collision bits set when the move is sent
+ServerboundMovePlayerPacket.packFlags	inline	crates/nokor-client/src/player_sync.rs::PositionSender::update	on-ground and horizontal-collision bits set when the move is sent
 ServerboundPlayerActionPacket.write	port	crates/nokor-protocol/src/buf.rs::write	packet! PlayerAction {action VarInt, pos, direction UByte, sequence VarInt}
 ServerboundPlayerCommandPacket.write	port	crates/nokor-protocol/src/buf.rs::write	packet! PlayerCommand {id, action, data VarInt}
 ServerboundSeenAdvancementsPacket.write	port	crates/nokor-protocol/src/packets/play/advancements.rs::SeenAdvancements::write	the action, then the tab only for OPENED_TAB; the hub keeps and answers it (Hub::process_inbox)

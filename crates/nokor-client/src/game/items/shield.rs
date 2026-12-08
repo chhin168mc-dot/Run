@@ -131,7 +131,7 @@ impl Game<'_> {
                     .reductions
                     .iter()
                     .map(|r| DamageReduction {
-                        nokortal_angle: r.nokortal_angle,
+                        horizontal_angle: r.horizontal_angle,
                         types: r.types.as_ref().map(|t| t.iter().any(|s| matches(s))),
                         base: r.base,
                         factor: r.factor,

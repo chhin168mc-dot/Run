@@ -13,7 +13,7 @@ NoteParticle.<init>	inline	crates/nokor-client-render/src/particles.rs::Particle
 NoteParticle.getQuadSize	port	crates/nokor-client-render/src/particles.rs::Particle::quad_size	Size::GrowIn over 32 ticks
 NoteParticle.Provider.createParticle	inline	crates/nokor-client-render/src/particles.rs::ParticleEngine::make	Note arm
 NoxiousGasCloudParticle.tick	port	crates/nokor-client-render/src/particles.rs::ParticleEngine::tick_particle	the `NoxiousGasCloud` arm: base tick, then every second tick a gas particle at a random spawn point that `canBeReachedByNoxiousGas` accepts
-NoxiousGasCloudParticle.pickRandomParticleSpawnPoint	port	crates/nokor-client-render/src/particles.rs::pick_random_particle_spawn_point	up to three blocks out in a random nokortal direction, a quarter of a block below the source block's centre, from the level's random
+NoxiousGasCloudParticle.pickRandomParticleSpawnPoint	port	crates/nokor-client-render/src/particles.rs::pick_random_particle_spawn_point	up to three blocks out in a random horizontal direction, a quarter of a block below the source block's centre, from the level's random
 NoxiousGasCloudParticle.spawnNoxiousGasParticle	port	crates/nokor-client-render/src/particles.rs::ParticleEngine::spawn_noxious_gas_particle	the gas is added always visible (`ClientLevel.addAlwaysVisibleParticle`), so the particle level does not thin it
 NoxiousGasParticle.tick	port	crates/nokor-client-render/src/particles.rs::ParticleEngine::tick_particle	the `NoxiousGas` arm: base tick and the sprite by age, then alpha falls from its value to 0 over the ticks past the fade start
 NoxiousGasParticle.Provider.createParticle	port	crates/nokor-client-render/src/particles.rs::ParticleEngine::make	the `NoxiousGas` arm: white, lifetime `6 / (0.5 to 1) * 3` ticks with the fade half way; the cloud arm lives 20 ticks and draws nothing
@@ -75,7 +75,7 @@ SplashParticle.Provider.createParticle	inline	crates/nokor-client-render/src/par
 SquidInkParticle.GlowInkProvider.createParticle	inline	crates/nokor-client-render/src/particles.rs::ParticleEngine::make	GlowSquidInk arm: colour (0.2, 0.8, 0.6)
 SquidInkParticle.Provider.createParticle	inline	crates/nokor-client-render/src/particles.rs::ParticleEngine::make	SquidInk arm: black
 SulfurBubbleParticle.tick	port	crates/nokor-client-render/src/particles.rs::ParticleEngine::tick_particle	Behaviour::SulfurBubble: still-water check, bounds, growth
-SulfurBubbleParticle.randomNokortalWiggling	inline	crates/nokor-client-render/src/particles.rs::ParticleEngine::tick_particle	SulfurBubble arm, the wiggle closure applied to x and z
+SulfurBubbleParticle.randomHorizontalWiggling	inline	crates/nokor-client-render/src/particles.rs::ParticleEngine::tick_particle	SulfurBubble arm, the wiggle closure applied to x and z
 SulfurBubbleParticle.Provider.createParticle	inline	crates/nokor-client-render/src/particles.rs::ParticleEngine::make	SulfurBubbles arm
 SuspendedParticle.<init>	inline	crates/nokor-client-render/src/particles.rs::ParticleEngine::make	Underwater/CrimsonSpore/WarpedSpore/SporeBlossomAir arm: spawned 0.125 below the point
 SuspendedParticle.CrimsonSporeProvider.createParticle	inline	crates/nokor-client-render/src/particles.rs::ParticleEngine::make	CrimsonSpore arm: gaussian drift, colour 0.9/0.4/0.5

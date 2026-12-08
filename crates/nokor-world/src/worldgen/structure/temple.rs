@@ -8,7 +8,7 @@ use nokor_core::{
 use std::sync::Mutex;
 use {
     super::{
-        legacy::{NOKORTAL, LegacyPiece, PieceContext, Result, random_nokortal},
+        legacy::{HORIZONTAL, LegacyPiece, PieceContext, Result, random_horizontal},
         simple::Scattered,
     },
     nokor_core::bounding_box::BoundingBox,
@@ -21,7 +21,7 @@ pub struct DesertPyramidPiece {
 }
 impl DesertPyramidPiece {
     pub fn new(random: &mut impl RandomSource, west: i32, north: i32) -> Self {
-        let direction = random_nokortal(random);
+        let direction = random_horizontal(random);
         Self {
             base: Scattered::new(west, 64, north, 21, 15, 21, direction),
             placed_chest: Mutex::new([false; 4]),
@@ -304,7 +304,7 @@ impl LegacyPiece for DesertPyramidPiece {
             f.place(c, chiseled, ox, -10, oz)?;
             f.place(c, cut, ox, -11, oz)?;
         }
-        for (i, d) in NOKORTAL.into_iter().enumerate() {
+        for (i, d) in HORIZONTAL.into_iter().enumerate() {
             if !self.placed_chest.lock().unwrap()[i] {
                 let s = d.normal();
                 let placed = f.create_chest(
@@ -449,7 +449,7 @@ pub struct JungleTemplePiece {
 }
 impl JungleTemplePiece {
     pub fn new(random: &mut impl RandomSource, west: i32, north: i32) -> Self {
-        let direction = random_nokortal(random);
+        let direction = random_horizontal(random);
         Self {
             base: Scattered::new(west, 64, north, 12, 10, 15, direction),
             placed: Mutex::new([false; 4]),

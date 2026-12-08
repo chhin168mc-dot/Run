@@ -195,10 +195,10 @@ fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
 /// 90 faces -X; positive pitch looks down).
 pub(super) fn yaw_pitch(eye: [f64; 3], at: [f64; 3]) -> (f32, f32) {
     let d = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]];
-    let nokortal = (d[0] * d[0] + d[2] * d[2]).sqrt();
+    let horizontal = (d[0] * d[0] + d[2] * d[2]).sqrt();
     (
         (-d[0]).atan2(d[2]).to_degrees() as f32,
-        (-d[1]).atan2(nokortal).to_degrees() as f32,
+        (-d[1]).atan2(horizontal).to_degrees() as f32,
     )
 }
 
@@ -2204,18 +2204,18 @@ impl Game<'_> {
     fn step_goto(&mut self, g: &mut Goto, timed_out: bool) -> Option<Value> {
         let p = self.position();
         let on_ground = self.player.as_ref().is_some_and(|p| p.ground.on_ground);
-        let nokortal =
+        let horizontal =
             |a: [f64; 3], b: [f64; 3]| ((a[0] - b[0]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
         if navigation::arrived(p, g.target, g.near) {
             return Some(
                 json!({ "ok": true, "arrived": true, "position": p, "target": g.target,
-                                "distance": dist(p, g.target), "nokortal_distance": nokortal(p, g.target), "warning": g.warning }),
+                                "distance": dist(p, g.target), "horizontal_distance": horizontal(p, g.target), "warning": g.warning }),
             );
         }
         if timed_out {
             return Some(
                 json!({ "error": "timed out before arriving", "arrived": false, "position": p,
-                                "target": g.target, "distance": dist(p, g.target), "nokortal_distance": nokortal(p, g.target), "warning": g.warning }),
+                                "target": g.target, "distance": dist(p, g.target), "horizontal_distance": horizontal(p, g.target), "warning": g.warning }),
             );
         }
         let previous_next = g.next;
@@ -2238,7 +2238,7 @@ impl Game<'_> {
                 if g.replans > 3 {
                     return Some(
                         json!({ "error": "stuck: cannot make progress", "arrived": false,
-                        "position": p, "target": g.target, "distance": dist(p, g.target), "nokortal_distance": nokortal(p, g.target) }),
+                        "position": p, "target": g.target, "distance": dist(p, g.target), "horizontal_distance": horizontal(p, g.target) }),
                     );
                 }
                 if g.next > 0 && g.next < g.path.nodes.len() {
@@ -2257,7 +2257,7 @@ impl Game<'_> {
                 return Some(
                     json!({ "error": "no further walking progress through loaded terrain",
                     "arrived": false, "position": p, "target": g.target,
-                    "distance": dist(p, g.target), "nokortal_distance": nokortal(p, g.target), "warning": g.warning }),
+                    "distance": dist(p, g.target), "horizontal_distance": horizontal(p, g.target), "warning": g.warning }),
                 );
             };
             g.path = path;
@@ -2289,7 +2289,7 @@ impl Game<'_> {
                 .fluid
                 != nokor_client::blocks::Fluid::None
         };
-        if aim[1] > p[1] + 0.5 && nokortal(p, aim) < 1.6 && on_ground {
+        if aim[1] > p[1] + 0.5 && horizontal(p, aim) < 1.6 && on_ground {
             g.jump_until = self.ticks + 4;
         }
         if self.ticks < g.jump_until || in_water {

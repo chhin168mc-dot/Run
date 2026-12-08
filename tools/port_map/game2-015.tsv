@@ -88,7 +88,7 @@ SculkSpreader.save	port	crates/nokor-client-render/src/sculk.rs::cursors_to_nbt	
 SculkSpreader.ChargeCursor.shouldUpdate	port	crates/nokor-world/src/level/sculk.rs::Sim::sculk_cursor_update	gap: minor: the world generation case is in worldgen/sculk.rs; this is the live tick gate
 SculkSpreader.ChargeCursor.mergeWith	inline	crates/nokor-world/src/level/sculk.rs::Sim::sculk_update_cursors	the merge of cursors on the same position in the update loop
 SculkSpreader.ChargeCursor.getBlockBehaviour	port	crates/nokor-world/src/level/sculk.rs::Sim::sculk_behaviour
-SculkSpreader.ChargeCursor.canMoveToPos	port	crates/nokor-world/src/worldgen/sculk.rs::SculkPatchFeature::valid_movement	the 12 block nokortal limit during world generation
+SculkSpreader.ChargeCursor.canMoveToPos	port	crates/nokor-world/src/worldgen/sculk.rs::SculkPatchFeature::valid_movement	the 12 block horizontal limit during world generation
 SculkSpreader.ChargeCursor.isMovementUnobstructed	port	crates/nokor-world/src/level/sculk.rs::Sim::sculk_unobstructed_move
 SculkSpreader.ChargeCursor.isUnobstructed	inline	crates/nokor-world/src/level/sculk.rs::Sim::sculk_unobstructed_move	the single face test inside the movement check
 SculkVeinBlock.attemptUseCharge	port	crates/nokor-world/src/level/sculk.rs::Sim::sculk_attempt_use_charge	vein behaviour arm

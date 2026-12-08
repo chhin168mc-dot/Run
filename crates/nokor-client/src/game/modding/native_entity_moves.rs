@@ -20,7 +20,7 @@ pub(super) fn in_bounds([x, y, z]: [f64; 3]) -> bool {
         && (-20_000_000.0..20_000_000.0).contains(&y)
 }
 
-/// `Direction.fromYRot`: the nokortal direction a yaw faces.
+/// `Direction.fromYRot`: the horizontal direction a yaw faces.
 pub(super) fn facing(yaw: f32) -> &'static str {
     const BY_2D: [&str; 4] = ["south", "west", "north", "east"];
     BY_2D[((f64::from(yaw) / 90.0 + 0.5).floor() as i32 & 3) as usize]
@@ -214,7 +214,7 @@ impl Game<'_> {
             _ => false,
         }
     }
-    /// The nokortal direction the entity faces (`Entity.getDirection`):
+    /// The horizontal direction the entity faces (`Entity.getDirection`):
     /// `north`, `south`, `east` or `west`.
     pub(super) fn entity_direction(&self, entity: EntityRef) -> Option<&'static str> {
         let t = self.native_entity_target(entity)?;

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def longest_tooltip_border(image):
-    """Longest nokortal purple tooltip-frame run (physical pixels)."""
+    """Longest horizontal purple tooltip-frame run (physical pixels)."""
     rgb = image.convert("RGB")
     longest = 0
     pixels = rgb.load()

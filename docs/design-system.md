@@ -338,7 +338,7 @@ as `--glass-*`.
 
 ## The mark
 
-**Nokor line.** A sun half set below a nokor, drawn as three nokortal bars of 4, 8 and
+**Nokor line.** A sun half set below a nokor, drawn as three horizontal bars of 4, 8 and
 10 units over a 12 unit line, on a 16 unit grid. The bars are the sun cut by the nokor into
 slices, which also reads as layers of terrain and as a nod to voxels without drawing a block. It
 is built on whole units of the 16 px grid so it stays sharp at 16 px, and it scales without

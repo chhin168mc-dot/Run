@@ -94,7 +94,7 @@ pub fn projectile_crosshair(item: &str) -> bool {
 pub fn camera_delta(delta: [f32; 2], width: u32, height: u32, s: &Settings) -> [f32; 2] {
     let scale = width.max(height).max(1) as f32;
     [
-        delta[0] * width as f32 / scale * 180.0 * s.sensitivity * s.sensitivity_nokortal,
+        delta[0] * width as f32 / scale * 180.0 * s.sensitivity * s.sensitivity_horizontal,
         delta[1] * height as f32 / scale * 180.0 * s.sensitivity * s.sensitivity_vertical,
     ]
 }
@@ -2506,7 +2506,7 @@ mod tests {
         for pair in rects.windows(2) {
             assert!(pair[0][0] + pair[0][2] < pair[1][0]);
         }
-        touch.settings.nokortal_margin = 0.12;
+        touch.settings.horizontal_margin = 0.12;
         touch.settings.vertical_margin = 0.12;
         assert_eq!(
             rects,

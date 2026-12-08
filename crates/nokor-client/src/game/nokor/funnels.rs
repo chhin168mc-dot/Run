@@ -158,7 +158,7 @@ impl Game<'_> {
         }
     }
 
-    /// A nokortal funnel's flap (`FunnelFlapPacket`): its sound (`AllSoundEvents.FUNNEL_FLAP`).
+    /// A horizontal funnel's flap (`FunnelFlapPacket`): its sound (`AllSoundEvents.FUNNEL_FLAP`).
     fn funnel_flap(&mut self, pos: [i32; 3], f: &Funnel) {
         if f.facing[1] == 0 {
             self.machine_sound(pos, "create:funnel_flap", 0.125, 1.5);

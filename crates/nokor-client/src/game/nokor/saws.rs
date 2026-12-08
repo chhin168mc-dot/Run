@@ -236,8 +236,8 @@ pub(super) fn find_tree(
                 visited.insert(current);
                 return;
             }
-            let nokortal = (current[0] - pos[0]).abs().max((current[2] - pos[2]).abs());
-            if nokortal <= here.non_decaying && visited.insert(current) {
+            let horizontal = (current[0] - pos[0]).abs().max((current[2] - pos[2]).abs());
+            if horizontal <= here.non_decaying && visited.insert(current) {
                 tree.leaves.push(current);
                 frontier.push_back(current);
                 return;

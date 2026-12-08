@@ -375,7 +375,7 @@ pub const NAMES: &[&str] = &[
     "nokorDynamicLight14",
     "nokorDynamicLight15",
     // Nokor's own: the boats' water patches, for the shadow pass's water (`water_patches`):
-    // how many, then each one's corner and y range, and its two nokortal edges.
+    // how many, then each one's corner and y range, and its two horizontal edges.
     "nokorWaterPatchCount",
     "nokorWaterPatch0",
     "nokorWaterPatch1",
@@ -2816,7 +2816,7 @@ fn water_patch_index(name: &str) -> Option<usize> {
 
 /// The boats' water patches among the frame's entity quads (`WATER_MASK_OVERLAY`), the first
 /// `WATER_PATCHES`, each as a camera-relative box: a corner's x and z and the patch's lowest and
-/// highest y, then its two nokortal edges from that corner. A boat rocks a little: its patch's
+/// highest y, then its two horizontal edges from that corner. A boat rocks a little: its patch's
 /// corners are told apart in x and z within 2 cm.
 pub(super) fn water_patches(entities: &[super::Vertex]) -> Vec<[[f32; 4]; 2]> {
     let mut out = Vec::new();

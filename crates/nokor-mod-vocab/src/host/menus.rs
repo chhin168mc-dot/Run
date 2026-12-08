@@ -124,7 +124,7 @@ pub trait MenusClientBackend {
     /// is `[x, y, width, height]` in GUI pixels, with `None` for a hidden slot.
     /// Returns `None` for a stale menu, another screen, or an inventory covered
     /// by the recipe book. The boxes follow the actual layout, including GUI
-    /// scale and the recipe book's nokortal offset.
+    /// scale and the recipe book's horizontal offset.
     #[access(WorldOnly)]
     fn menu_slot_boxes(&self, menu: MenuRef) -> Option<Vec<Option<[f32; 4]>>>;
 }

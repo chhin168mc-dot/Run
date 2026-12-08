@@ -8112,7 +8112,7 @@ impl Game<'_> {
             } else if m.alive() {
                 m.body_rotation_tick();
             }
-            // Squid.aiStep; WalkAnimationState.update from the nokortal distance.
+            // Squid.aiStep; WalkAnimationState.update from the horizontal distance.
             nokor_client::mobs::aquatic::squid_client_step(m, &mut mob_fx);
             let d = (m.position.x - m.previous.x).hypot(m.position.z - m.previous.z) as f32;
             let (target, factor) = if m.species() == nokor_client::mobs::Species::Frog {
@@ -8429,7 +8429,7 @@ impl Game<'_> {
         let (pos, on_ground, collision, sprinting) = (
             [p.position.x, p.position.y, p.position.z],
             p.ground.on_ground,
-            p.collision.nokortal,
+            p.collision.horizontal,
             p.sprinting,
         );
         let steer = self.remote.as_ref().and_then(|r| r.steer_yaw);
@@ -9843,7 +9843,7 @@ impl Game<'_> {
     /// For a mob `hurtOrSimulate` fails here (`Entity.hurtClient`), so the
     /// hit has no attacker side; but `RemotePlayer.hurtClient` is true, so a
     /// hit on another player with extra knockback runs the attacker's side of
-    /// `causeExtraKnockback`: the 0.6 nokortal speed cut and the sprint
+    /// `causeExtraKnockback`: the 0.6 horizontal speed cut and the sprint
     /// stop. Without it the next move outruns the server's player.
     fn remote_player_attack(&mut self, mob: usize) {
         // Java dispatches this through the target's RemotePlayer type. The
@@ -11009,10 +11009,10 @@ impl Game<'_> {
 fn look_at_rotation(from: [f64; 3], to: [f64; 3]) -> (f32, f32) {
     use nokor_core::geometry::trig::atan2;
     let (dx, dy, dz) = (to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-    let nokortal = (dx * dx + dz * dz).sqrt();
+    let horizontal = (dx * dx + dz * dz).sqrt();
     // `* 180.0F / (float)Math.PI` on the double.
     let degrees = |r: f64| r * 180.0 / f64::from(std::f32::consts::PI);
-    let pitch = wrap_degrees((-degrees(atan2(dy, nokortal))) as f32);
+    let pitch = wrap_degrees((-degrees(atan2(dy, horizontal))) as f32);
     let yaw = wrap_degrees(degrees(atan2(dz, dx)) as f32 - 90.0);
     (yaw, pitch)
 }

@@ -12,7 +12,7 @@ pub struct CameraKeyframe {
     pub time_ms: u32,
     /// 3D world position [x, y, z].
     pub position: [f64; 3],
-    /// Nokortal rotation in degrees (-180..180).
+    /// Horizontal rotation in degrees (-180..180).
     pub yaw: f32,
     /// Vertical pitch in degrees (-90..90).
     pub pitch: f32,
@@ -247,7 +247,7 @@ fn quat_to_euler(q: glam::Quat, base_yaw1: f32, base_yaw2: f32) -> (f32, f32, f3
     let forward = q * glam::Vec3::new(0.0, 0.0, -1.0);
     let pitch = -forward.y.asin().to_degrees();
 
-    // Yaw from nokortal forward vector
+    // Yaw from horizontal forward vector
     let raw_yaw = (-forward.x).atan2(-forward.z).to_degrees();
 
     // Preserve yaw wrapping continuous with inputs

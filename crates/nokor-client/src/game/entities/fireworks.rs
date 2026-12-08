@@ -1,5 +1,5 @@
 //! Firework rockets (`FireworkRocketItem`, `FireworkRocketEntity`): launching
-//! from a block face, boosting a gliding player, the 1.15 nokortal
+//! from a block face, boosting a gliding player, the 1.15 horizontal
 //! acceleration and 0.04 lift, the flight-duration lifetime, explosion
 //! damage with line of sight, and the client explosion (`createFireworks`).
 use super::{Game, Hit, dragon::FightWho, item_draw::owner_at, view_vector};
@@ -234,19 +234,19 @@ impl Rocket {
     /// on the next tick).
     fn turn_to_shot(&mut self) {
         let v = self.velocity;
-        let nokortal = (v.x * v.x + v.z * v.z).sqrt();
+        let horizontal = (v.x * v.x + v.z * v.z).sqrt();
         let atan2 = nokor_core::geometry::trig::atan2_degrees;
-        self.rotation = [atan2(v.x, v.z), atan2(v.y, nokortal)];
+        self.rotation = [atan2(v.x, v.z), atan2(v.y, horizontal)];
     }
     /// `Projectile.updateRotation`: a fifth of the way from `old` (yaw,
     /// pitch) toward its motion's direction, the short way round.
     fn update_rotation(&mut self, old: [f32; 2]) {
         let v = self.velocity;
-        let nokortal = (v.x * v.x + v.z * v.z).sqrt();
+        let horizontal = (v.x * v.x + v.z * v.z).sqrt();
         let atan2 = nokor_core::geometry::trig::atan2_degrees;
         self.rotation = [
             nokor_client::arrows::lerp_rotation(old[0], atan2(v.x, v.z)),
-            nokor_client::arrows::lerp_rotation(old[1], atan2(v.y, nokortal)),
+            nokor_client::arrows::lerp_rotation(old[1], atan2(v.y, horizontal)),
         ];
     }
     /// The move of a rocket attached to no entity: sped up and rising, or an
@@ -308,7 +308,7 @@ impl Rocket {
         else {
             return None;
         };
-        let nokortal = (moved.x - wanted.x).abs() > 1e-7 || (moved.z - wanted.z).abs() > 1e-7;
+        let horizontal = (moved.x - wanted.x).abs() > 1e-7 || (moved.z - wanted.z).abs() > 1e-7;
         // Entity.move: on the ground when a move down was stopped.
         self.on_ground = wanted.y < 0.0 && moved.y != wanted.y;
         self.position = Vec3::new(
@@ -317,7 +317,7 @@ impl Rocket {
             self.position.z + moved.z,
         );
         // setDeltaMovement(movement2): the motion before the move's scaling.
-        self.velocity = if nokortal {
+        self.velocity = if horizontal {
             Vec3::new(self.velocity.x, motion.y, self.velocity.z)
         } else {
             motion

@@ -114,7 +114,7 @@ impl Game<'_> {
             [0; 2]
         } else {
             [
-                D::InterfaceNokortal.value(&self.settings),
+                D::InterfaceHorizontal.value(&self.settings),
                 D::InterfaceVertical.value(&self.settings),
             ]
         };
@@ -127,7 +127,7 @@ impl Game<'_> {
         interface_safe_zone(
             [batch.width, batch.height],
             [
-                D::ButtonsNokortal.value(&self.settings),
+                D::ButtonsHorizontal.value(&self.settings),
                 D::ButtonsVertical.value(&self.settings),
             ],
         )
@@ -249,7 +249,7 @@ impl Game<'_> {
             safe_zone(
                 [batch.width, batch.height],
                 [
-                    D::SafeNokortal.value(&self.settings),
+                    D::SafeHorizontal.value(&self.settings),
                     D::SafeVertical.value(&self.settings),
                 ],
             )

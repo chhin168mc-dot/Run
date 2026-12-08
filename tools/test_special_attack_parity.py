@@ -3,7 +3,7 @@
 
 Both sides run the full attack entry, not just the target hurt or a copied tail.
 The scoped output first proves the special target accepted the hit, then compares
-exhaustion, nokortal attacker velocity, sprint and cooldown.
+exhaustion, horizontal attacker velocity, sprint and cooldown.
 Target movement, drops, sound delivery and weapon/enchantment effects are outside
 this probe. Painting/frame controls exercise skipAttackInteraction and rejected
 fixed-frame handling without the accepted tail. The zero-damage stand controls

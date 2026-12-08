@@ -138,8 +138,8 @@ The new wind-charge dedicated-server parity harness additionally requires prepar
 #### `crates/nokor-client/src/entities/fluids.rs`
 
 - `fluid_flow_runs_away_from_a_pool_and_is_zero_in_still_water`
-- `items_follow_flowing_water_but_still_water_has_no_nokortal_push`
-- `experience_orbs_follow_flowing_water_but_still_water_has_no_nokortal_push`
+- `items_follow_flowing_water_but_still_water_has_no_horizontal_push`
+- `experience_orbs_follow_flowing_water_but_still_water_has_no_horizontal_push`
 - `an_orb_whose_eye_dips_into_water_floats_with_its_feet_in_air`
 - `a_boat_box_is_pushed_by_the_current_it_sits_in`
 - `armor_stands_follow_flowing_water_but_markers_and_still_water_stay_in_place`

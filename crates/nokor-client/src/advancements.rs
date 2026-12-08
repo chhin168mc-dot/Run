@@ -1030,7 +1030,7 @@ pub fn distance(v: &Value, a: [f64; 3], b: [f64; 3]) -> bool {
     range_f(&v["x"], d[0].abs())
         && range_f(&v["y"], d[1].abs())
         && range_f(&v["z"], d[2].abs())
-        && range_f(&v["nokortal"], (d[0] * d[0] + d[2] * d[2]).sqrt())
+        && range_f(&v["horizontal"], (d[0] * d[0] + d[2] * d[2]).sqrt())
         && range_f(
             &v["absolute"],
             (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt(),
@@ -1076,7 +1076,7 @@ fn movement(p: &Value, m: MovementView) -> bool {
         && movement_range(&p["y"], y, false)
         && movement_range(&p["z"], z, false)
         && movement_range(&p["speed"], x * x + y * y + z * z, true)
-        && movement_range(&p["nokortal_speed"], x * x + z * z, true)
+        && movement_range(&p["horizontal_speed"], x * x + z * z, true)
         && movement_range(&p["vertical_speed"], y.abs(), false)
         && movement_range(&p["fall_distance"], m.fall_distance, false)
 }
@@ -3702,10 +3702,10 @@ mod tests {
             for p in [
                 json!({"x":3.0,"y":-4.0,"z":0.0}),
                 json!({"x":{"min":3.0,"max":3.0}}),
-                json!({"speed":5.0,"nokortal_speed":3.0,"vertical_speed":4.0,"fall_distance":7.25}),
+                json!({"speed":5.0,"horizontal_speed":3.0,"vertical_speed":4.0,"fall_distance":7.25}),
                 json!({"speed":{"min":5.0,"max":5.0}}),
                 // Doubles boundsSqr maps each bound through Mth.square, including its sign.
-                json!({"speed":-5.0,"nokortal_speed":{"max":-3.0}}),
+                json!({"speed":-5.0,"horizontal_speed":{"max":-3.0}}),
                 json!({}),
             ] {
                 assert!(movement(&p, m), "{p}");
@@ -3715,7 +3715,7 @@ mod tests {
                 json!({"x":{"min":3.0000000001}}),
                 json!({"y":{"max":-4.0000000001}}),
                 json!({"speed":{"max":4.9999999999}}),
-                json!({"nokortal_speed":{"min":-4.0}}),
+                json!({"horizontal_speed":{"min":-4.0}}),
                 json!({"vertical_speed":-4.0}),
                 json!({"fall_distance":{"max":7.2499999999}}),
             ] {

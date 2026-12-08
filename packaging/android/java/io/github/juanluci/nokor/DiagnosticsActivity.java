@@ -66,7 +66,7 @@ public final class DiagnosticsActivity extends Activity {
     }
     private LinearLayout row(LinearLayout parent) {
         LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.NOKORTAL);
+        row.setOrientation(LinearLayout.HORIZONTAL);
         parent.addView(row);
         return row;
     }

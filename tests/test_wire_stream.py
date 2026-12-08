@@ -45,7 +45,7 @@ class WireStreamTest(unittest.TestCase):
         [run] = wire_stream.scenarios(entries)
         self.assertEqual(run[0]['packets'], [
             ('player_input', {'keys': ['forward', 'sprint']}),
-            ('move_player_pos', {'x': 0.5, 'y': -60.0, 'z': 1.5, 'on_ground': True, 'nokortal_collision': False}),
+            ('move_player_pos', {'x': 0.5, 'y': -60.0, 'z': 1.5, 'on_ground': True, 'horizontal_collision': False}),
             ('client_tick_end', {})])
         # The pong is the frame's, before the tick's packets: never a tick's own, never misplaced.
         self.assertEqual(run[1]['frame'], [('pong', {'raw': '00000007'})])

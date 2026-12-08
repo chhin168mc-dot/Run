@@ -105,7 +105,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
         base + (max - base) * 0.1
     };
     super::finalize::set_base(m, super::finalize::Attr::MovementSpeed, speed);
-    if m.nokortal_collision && w.can_grief(m.id) {
+    if m.horizontal_collision && w.can_grief(m.id) {
         let b = m
             .bounds()
             .inflate(nokor_core::geometry::Vec3::new(0.2, 0.2, 0.2));
@@ -367,7 +367,7 @@ mod tests {
                 Vec3::new(0.5, 64.0, 0.5),
                 0.0,
             );
-            mob.nokortal_collision = true;
+            mob.horizontal_collision = true;
             mob.on_ground = true;
             let mut events = Vec::new();
             ai_step(&mut mob, &world, &mut events);
@@ -515,7 +515,7 @@ mod tests {
                     Vec3::new(0.5, 64.0, 0.5),
                     0.0,
                 );
-                mob.nokortal_collision = true;
+                mob.horizontal_collision = true;
                 mob.on_ground = true;
                 let mut events = Vec::new();
                 ai_step(&mut mob, &world, &mut events);
@@ -533,7 +533,7 @@ mod tests {
                     Vec3::new(0.5, 64.0, 0.5),
                     0.0,
                 );
-                mob.nokortal_collision = true;
+                mob.horizontal_collision = true;
                 mob.on_ground = true;
                 let mut events = Vec::new();
                 ai_step(&mut mob, &world, &mut events);

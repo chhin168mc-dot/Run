@@ -114,7 +114,7 @@ def scroll_cases(rng):
                     slot=rng.randrange(9), ops=ops)
         yield case
         yield dict(case, spectator=True)
-    # Bounds, recovery from each bound, fractional accumulation, and nokortal-only input.
+    # Bounds, recovery from each bound, fractional accumulation, and horizontal-only input.
     yield dict(t='scroll', discrete=False, sens=lab.dbits(1.0), slot=4, spectator=True,
                ops=[[lab.dbits(x), lab.dbits(y)] for x, y in
                     [(0, 100), (0, -1), (0, -100), (0, 1), (0, .4), (0, .7),

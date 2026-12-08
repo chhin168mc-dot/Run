@@ -458,7 +458,7 @@ impl Game<'_> {
             && !self.res.facts().get(b).replaceable
     }
 
-    /// A state turned a quarter `turns` times about `axis`: its `facing`, `nokortal_facing`
+    /// A state turned a quarter `turns` times about `axis`: its `facing`, `horizontal_facing`
     /// and `axis` with it (the same state where it has no such turned value).
     fn turn_state(&self, state: BlockStateId, axis: usize, turns: i32) -> BlockStateId {
         let registry = self.pack.assets.registry;
@@ -476,7 +476,7 @@ impl Game<'_> {
             [-1, 0, 0] => "west",
             _ => "east",
         };
-        for key in ["facing", "nokortal_facing"] {
+        for key in ["facing", "horizontal_facing"] {
             if let Some(d) = s
                 .properties
                 .get(key)

@@ -271,10 +271,10 @@ impl Opt {
             Opt::TouchAnalog => "360-degree movement",
             Opt::TouchCircleSize => "Touch circle size",
             Opt::TouchAttackSide => "Attack indicator side",
-            Opt::TouchNokortalMargin => "HUD margins: left / right",
+            Opt::TouchHorizontalMargin => "HUD margins: left / right",
             Opt::TouchVerticalMargin => "HUD margins: top / bottom",
             Opt::TouchSensitivity => "Touch sensitivity",
-            Opt::TouchSensitivityNokortal => "Nokortal sensitivity",
+            Opt::TouchSensitivityHorizontal => "Horizontal sensitivity",
             Opt::TouchSensitivityVertical => "Vertical sensitivity",
             Opt::TouchMouseButton => "Virtual Mouse Button",
             Opt::TouchKeyboardButton => "Keyboard Button",
@@ -437,11 +437,11 @@ impl Opt {
             Opt::TouchCircleSize => unit(s.touch.circle_size, 16.0, 64.0),
             Opt::TouchDynamicAreaX => unit(s.touch.dynamic_area_x, 0.0, 1.0),
             Opt::TouchDynamicAreaY => unit(s.touch.dynamic_area_y, 0.0, 1.0),
-            Opt::TouchNokortalMargin => unit(s.touch.nokortal_margin, 0.0, 0.12),
+            Opt::TouchHorizontalMargin => unit(s.touch.horizontal_margin, 0.0, 0.12),
             Opt::TouchVerticalMargin => unit(s.touch.vertical_margin, 0.0, 0.12),
             Opt::AndroidGyroSensitivity => unit(s.touch.gyro_sensitivity, 0.1, 3.0),
             Opt::TouchSensitivity => unit(s.touch.sensitivity, 0.1, 3.0),
-            Opt::TouchSensitivityNokortal => unit(s.touch.sensitivity_nokortal, 0.1, 3.0),
+            Opt::TouchSensitivityHorizontal => unit(s.touch.sensitivity_horizontal, 0.1, 3.0),
             Opt::TouchSensitivityVertical => unit(s.touch.sensitivity_vertical, 0.1, 3.0),
             Opt::TouchMouseSensitivity => unit(s.touch.virtual_mouse_sensitivity, 0.25, 3.0),
             Opt::TouchButtonScale => unit(s.touch.button_scale, 0.5, 2.0),
@@ -650,8 +650,8 @@ impl Opt {
                 }
                 .into(),
             ),
-            Opt::TouchNokortalMargin => {
-                Some(format!("{:.1}%", s.touch.nokortal_margin * 100.0))
+            Opt::TouchHorizontalMargin => {
+                Some(format!("{:.1}%", s.touch.horizontal_margin * 100.0))
             }
             Opt::TouchVerticalMargin => Some(format!("{:.1}%", s.touch.vertical_margin * 100.0)),
             Opt::AndroidGyroscope => Some(if s.touch.gyroscope { "ON" } else { "OFF" }.into()),
@@ -659,8 +659,8 @@ impl Opt {
                 Some(format!("{:.0}%", s.touch.gyro_sensitivity * 100.0))
             }
             Opt::TouchSensitivity => Some(format!("{:.0}%", s.touch.sensitivity * 100.0)),
-            Opt::TouchSensitivityNokortal => {
-                Some(format!("{:.0}%", s.touch.sensitivity_nokortal * 100.0))
+            Opt::TouchSensitivityHorizontal => {
+                Some(format!("{:.0}%", s.touch.sensitivity_horizontal * 100.0))
             }
             Opt::TouchSensitivityVertical => {
                 Some(format!("{:.0}%", s.touch.sensitivity_vertical * 100.0))
@@ -1172,11 +1172,11 @@ impl Opt {
             Opt::TouchCircleSize => s.touch.circle_size = step(16.0, 64.0),
             Opt::TouchDynamicAreaX => s.touch.dynamic_area_x = (v * 100.0).round() / 100.0,
             Opt::TouchDynamicAreaY => s.touch.dynamic_area_y = (v * 100.0).round() / 100.0,
-            Opt::TouchNokortalMargin => s.touch.nokortal_margin = (v * 120.0).round() / 1000.0,
+            Opt::TouchHorizontalMargin => s.touch.horizontal_margin = (v * 120.0).round() / 1000.0,
             Opt::TouchVerticalMargin => s.touch.vertical_margin = (v * 120.0).round() / 1000.0,
             Opt::AndroidGyroSensitivity => s.touch.gyro_sensitivity = 0.1 + v * 2.9,
             Opt::TouchSensitivity => s.touch.sensitivity = 0.1 + v * 2.9,
-            Opt::TouchSensitivityNokortal => s.touch.sensitivity_nokortal = 0.1 + v * 2.9,
+            Opt::TouchSensitivityHorizontal => s.touch.sensitivity_horizontal = 0.1 + v * 2.9,
             Opt::TouchSensitivityVertical => s.touch.sensitivity_vertical = 0.1 + v * 2.9,
             Opt::TouchMouseSensitivity => s.touch.virtual_mouse_sensitivity = 0.25 + v * 2.75,
             Opt::TouchButtonScale => s.touch.button_scale = 0.5 + v * 1.5,
@@ -4834,7 +4834,7 @@ impl OptionsUi {
                     Opt::TouchCrosshairGestures,
                     Opt::TouchAttackButtonLook,
                     Opt::TouchSensitivity,
-                    Opt::TouchSensitivityNokortal,
+                    Opt::TouchSensitivityHorizontal,
                     Opt::TouchSensitivityVertical,
                 ]));
                 rows.push(Row::Header("Control Hub & Feedback"));
@@ -6888,7 +6888,7 @@ impl OptionsUi {
                     .map_or(150.0, |wd| wd.w);
                 return self.step_slider_option(s, opt, forward, width);
             }
-            // Otherwise, navigate nokortally using 2D focus stepping
+            // Otherwise, navigate horizontally using 2D focus stepping
             if let Some(fid) = &self.focus {
                 if let Some(cur_pos) = focusables.iter().position(|(id, ..)| id == fid) {
                     let from = focusables[cur_pos].1;
@@ -11156,7 +11156,7 @@ mod tests {
         assert_ne!(
             ui.focus,
             Some(FocusId::Slider(Opt::Fov)),
-            "Focus moved to next widget nokortally"
+            "Focus moved to next widget horizontally"
         );
 
         // 6. Navigate back to FOV slider with Left Arrow

@@ -9,7 +9,7 @@ an isolated headless process with a memory connection. No desktop input is used.
 
 The contract compares ownership, packet counts, interpolation dispatch, hands,
 angular/vertical motion and every non-authoritative velocity component exactly.
-Authoritative nokortal motion remains in the raw outputs as a diagnostic: the
+Authoritative horizontal motion remains in the raw outputs as a diagnostic: the
 unchanged Rust sin/cos steering kernel differs from vanilla Mth lookup (observed
 maximum 2.164393663406372e-6 here). This is not a full trajectory comparison.
 """
@@ -141,17 +141,17 @@ def main():
                      stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
     native = json.loads((work / 'vanilla.json').read_text(encoding='utf-8'))
     rust = json.loads((work / 'rust.json').read_text(encoding='utf-8'))
-    errors, nokortal = compare_outputs(inputs, native, rust)
+    errors, horizontal = compare_outputs(inputs, native, rust)
     if errors:
         raise AssertionError(f'{len(errors)}/{len(inputs)} boat rider cases differ: {errors[:2]}')
     assert hashes == {name: lab.digest(lab.ROOT / name, 'sha256') for name in SOURCES}, 'sources changed during validation'
     ticks = sum(len(case['first']) for case in inputs)
     lab.write_json(report, dict(minecraft=lock['minecraft']['version'], cases=len(inputs), ticks=ticks,
                                output_sha256=lab.digest(work / 'rust.json', 'sha256'),
-                               source_hashes=hashes, authoritative_nokortal_diagnostic=nokortal,
+                               source_hashes=hashes, authoritative_horizontal_diagnostic=horizontal,
                                scope=__doc__))
     print(f'boat rider: {len(inputs)}/{len(inputs)} authority cases and {ticks} tick states match vanilla; '
-          f'authoritative nokortal diagnostic: {nokortal}')
+          f'authoritative horizontal diagnostic: {horizontal}')
 
 
 if __name__ == '__main__':

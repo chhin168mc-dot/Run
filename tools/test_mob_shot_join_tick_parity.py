@@ -10,7 +10,7 @@ A vanilla dedicated server and Nokor's each load a copy of one flat world vanill
 frozen and stepped. A breeze shoots at a NoAI iron golem three blocks away; a dispenser, powered once, fires a wind
 charge into open air. After every step the wind charges and the breeze are read with `data get`. For the
 breeze's first shot (fired before the breeze has moved) and for the dispenser's, the harness records whether, on the first tick it is seen, the
-charge is still where it was fired: at its breeze (nokortally), or within the dispenser's front half block. The
+charge is still where it was fired: at its breeze (horizontally), or within the dispenser's front half block. The
 spread both draw from their random is not compared. vanilla's transcript is the oracle.
 """
 import math

@@ -10,7 +10,7 @@ piston's two ticks, keeps its position but loses its speed; without the cobweb i
 A vanilla dedicated server and Nokor's each load a copy of one flat world vanilla generated first. Ticking is
 frozen. In two lanes an upward piston under a stone lifts a wind charge (no owner, no acceleration, drifting 0.02 a
 tick along z) that rests on the stone, half over the next column; in one lane a cobweb fills that next column. The
-pistons are powered and the servers stepped; after every step each charge's exact nokortal position and Motion are read with
+pistons are powered and the servers stepped; after every step each charge's exact horizontal position and Motion are read with
 `data get`. The transcripts must match vanilla's (the oracle) line for line, and vanilla's must show the charge by the
 cobweb stopped and the other one not. The height is not compared: how far a piston lifts an entity is another
 harness's (vanilla's second push here is 0.01 higher than Nokor's, by the cobweb or not).

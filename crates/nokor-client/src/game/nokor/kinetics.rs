@@ -471,7 +471,7 @@ impl Game<'_> {
         let diagonal = upward || downward;
         let sideways = segment.slope == Slope::Sideways;
         let vertical = segment.slope == Slope::Vertical;
-        // AngleHelper.nokortalAngle: south 0, east 90, north 180, west 270.
+        // AngleHelper.horizontalAngle: south 0, east 90, north 180, west 270.
         let facing_angle = match f {
             [1, 0, 0] => 90.0f32,
             [0, 0, -1] => 180.0,
@@ -484,7 +484,7 @@ impl Game<'_> {
         let local = center
             * glam::Mat4::from_rotation_y(y.to_radians())
             * glam::Mat4::from_rotation_z(if sideways { 90f32.to_radians() } else { 0.0 })
-            * glam::Mat4::from_rotation_x(if !diagonal && segment.slope != Slope::Nokortal {
+            * glam::Mat4::from_rotation_x(if !diagonal && segment.slope != Slope::Horizontal {
                 90f32.to_radians()
             } else {
                 0.0
@@ -596,7 +596,7 @@ impl Game<'_> {
                     f[2] * offset + if along_x { 0.0 } else { side },
                 );
                 let on_slope =
-                    chain.slope != Slope::Nokortal && offset.clamp(0.5, length - 0.5) == offset;
+                    chain.slope != Slope::Horizontal && offset.clamp(0.5, length - 0.5) == offset;
                 let forward = ((chain.slope == Slope::Downward)
                     ^ (chain.facing[0] + chain.facing[2] > 0))
                     == (chain.facing[2] != 0);
@@ -626,7 +626,7 @@ impl Game<'_> {
     }
 
     /// `SawRenderer.renderBlade`: the blade running, reversed or still (`part.models`: the
-    /// nokortal ones, then the vertical ones, in that order), made facing south and turned to
+    /// horizontal ones, then the vertical ones, in that order), made facing south and turned to
     /// the saw's facing; an upright one along x a quarter turn more.
     fn saw_blade_geometry(
         &self,

@@ -1361,14 +1361,14 @@ fn gaussian_blur_rgb(src: &[[f64; 3]], w: usize, h: usize, sigma: f64) -> Vec<[f
         .map(|i| (-(i * i) as f64 / (2. * sigma * sigma)).exp())
         .collect();
     let sum: f64 = kernel.iter().sum();
-    let pass = |src: &[[f64; 3]], nokortal: bool| -> Vec<[f64; 3]> {
+    let pass = |src: &[[f64; 3]], horizontal: bool| -> Vec<[f64; 3]> {
         let mut out = vec![[0.; 3]; w * h];
         for y in 0..h {
             for x in 0..w {
                 let mut acc = [0.; 3];
                 for (k, wgt) in kernel.iter().enumerate() {
                     let d = k as i64 - radius;
-                    let (sx, sy) = if nokortal {
+                    let (sx, sy) = if horizontal {
                         ((x as i64 + d).clamp(0, w as i64 - 1) as usize, y)
                     } else {
                         (x, (y as i64 + d).clamp(0, h as i64 - 1) as usize)
@@ -1423,16 +1423,16 @@ fn box_radii(sigma: f64) -> [usize; 3] {
     })
 }
 
-/// One box blur of radius `r` along the rows (`nokortal`) or the columns, edges held.
+/// One box blur of radius `r` along the rows (`horizontal`) or the columns, edges held.
 fn box_pass(
     src: &[[f64; 3]],
     out: &mut [[f64; 3]],
     w: usize,
     h: usize,
     r: usize,
-    nokortal: bool,
+    horizontal: bool,
 ) {
-    let (lines, len, stride, step) = if nokortal {
+    let (lines, len, stride, step) = if horizontal {
         (h, w, w, 1)
     } else {
         (w, h, 1, w)

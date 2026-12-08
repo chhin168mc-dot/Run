@@ -678,15 +678,15 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                 (DisplayOption::Aspect, "Fit the game to an aspect ratio within the display."),
             ].into_iter().map(display_setting).collect()),
             ("HUD Safe Zone", [
-                (DisplayOption::SafeNokortal, "Move the HUD inward from the left and right edges."),
+                (DisplayOption::SafeHorizontal, "Move the HUD inward from the left and right edges."),
                 (DisplayOption::SafeVertical, "Move the HUD inward from the top and bottom edges."),
             ].into_iter().map(display_setting).collect()),
             ("Button Safe Zone", [
-                (DisplayOption::ButtonsNokortal, "Move H, the extra buttons and Back inward from the left and right edges."),
+                (DisplayOption::ButtonsHorizontal, "Move H, the extra buttons and Back inward from the left and right edges."),
                 (DisplayOption::ButtonsVertical, "Move H, the extra buttons and Back inward from the top and bottom edges."),
             ].into_iter().map(display_setting).collect()),
             ("Interface Safe Zone", [
-                (DisplayOption::InterfaceNokortal, "Move menus inward from the left and right edges."),
+                (DisplayOption::InterfaceHorizontal, "Move menus inward from the left and right edges."),
                 (DisplayOption::InterfaceVertical, "Move menus inward from the top and bottom edges. The applied margin leaves room for menu buttons at the current GUI scale."),
             ].into_iter().map(display_setting).collect()),
         ]));

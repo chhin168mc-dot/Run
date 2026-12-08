@@ -116,7 +116,7 @@ PaleMossDecorator.addMossHanger	port	crates/nokor-world/src/worldgen/tree/decora
 PaleMossDecorator.place	port	crates/nokor-world/src/worldgen/tree/decorator.rs::TreeDecorator::place	PaleMoss arm
 PlaceOnGroundDecorator.attemptToPlaceBlockAbove	inline	crates/nokor-world/src/worldgen/tree/decorator.rs::TreeDecorator::place	PlaceOnGround arm
 PlaceOnGroundDecorator.place	port	crates/nokor-world/src/worldgen/tree/decorator.rs::TreeDecorator::place	PlaceOnGround arm
-ShelfMushroomDecorator.hasNokortallyAdjacentShelfMushroom	port	crates/nokor-world/src/worldgen/tree/decorator.rs::Decorate::adjacent_mushroom
+ShelfMushroomDecorator.hasHorizontallyAdjacentShelfMushroom	port	crates/nokor-world/src/worldgen/tree/decorator.rs::Decorate::adjacent_mushroom
 ShelfMushroomDecorator.isBlockReplaceableWithShelfMushroom	port	crates/nokor-world/src/worldgen/tree/decorator.rs::Decorate::mushroom_replaceable
 ShelfMushroomDecorator.isFallenLog	inline	crates/nokor-world/src/worldgen/tree/decorator.rs::Decorate::shelf_mushroom	fallen-log test (all logs at one y)
 ShelfMushroomDecorator.isWithinDecoratableHeight	inline	crates/nokor-world/src/worldgen/tree/decorator.rs::Decorate::shelf_mushroom	height offset 1 to 4 test
@@ -143,7 +143,7 @@ ForkingTrunkPlacer.placeTrunk	port	crates/nokor-world/src/worldgen/tree/trunk.rs
 GiantTrunkPlacer.placeLogIfFreeWithOffset	port	crates/nokor-world/src/worldgen/tree/trunk.rs::TrunkPlacer::place_log_if_free	gap: minor: the offset is added by giant before this call
 GiantTrunkPlacer.placeTrunk	port	crates/nokor-world/src/worldgen/tree/trunk.rs::TrunkPlacer::giant
 MegaJungleTrunkPlacer.placeTrunk	port	crates/nokor-world/src/worldgen/tree/trunk.rs::TrunkPlacer::place_trunk	MegaJungle arm
-PoplarTrunkPlacer.getShuffledBranchDirections	inline	crates/nokor-world/src/worldgen/tree/trunk.rs::TrunkPlacer::place_trunk	shuffle of nokortal directions in the Poplar arm
+PoplarTrunkPlacer.getShuffledBranchDirections	inline	crates/nokor-world/src/worldgen/tree/trunk.rs::TrunkPlacer::place_trunk	shuffle of horizontal directions in the Poplar arm
 PoplarTrunkPlacer.placeTrunk	port	crates/nokor-world/src/worldgen/tree/trunk.rs::TrunkPlacer::place_trunk	Poplar arm
 StraightTrunkPlacer.placeTrunk	port	crates/nokor-world/src/worldgen/tree/trunk.rs::TrunkPlacer::place_trunk	Straight arm
 UpwardsBranchingTrunkPlacer.placeBranch	port	crates/nokor-world/src/worldgen/tree/trunk.rs::TrunkPlacer::upwards_branch

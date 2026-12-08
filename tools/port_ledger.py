@@ -2457,7 +2457,7 @@ TRACE_FIELDS = {
     "v": (["deltaMovement"], ["Entity.setDeltaMovement", "Entity.addDeltaMovement"]),
     "r": (["yRot", "xRot", "yHeadRot", "yBodyRot"], ["Entity.setYRot", "Entity.setXRot", "LivingEntity.setYHeadRot",
                                                      "LivingEntity.setYBodyRot"]),
-    "g": (["onGround", "nokortalCollision"], ["Entity.setOnGround", "Entity.setOnGroundWithMovement"]),
+    "g": (["onGround", "horizontalCollision"], ["Entity.setOnGround", "Entity.setOnGroundWithMovement"]),
     "hp": ([], ["LivingEntity.setHealth"]),
     "target": (["target"], ["Mob.setTarget"]),
     "in": (["xxa", "yya", "zza", "speed", "jumping"], ["LivingEntity.setSpeed", "LivingEntity.setJumping",

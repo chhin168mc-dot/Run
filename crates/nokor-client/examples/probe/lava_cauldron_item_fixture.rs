@@ -82,7 +82,7 @@ pub fn main() -> nokor_client::Result<()> {
             was_touching_water: false,
             no_gravity: true,
             vertical_collision: false,
-            nokortal_collision: false,
+            horizontal_collision: false,
         };
         output.push_str(f[0]);
         for _ in 0..2 {

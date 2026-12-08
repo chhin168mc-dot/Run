@@ -2619,7 +2619,7 @@ mod trap_scatter_tests {
     }
 
     /// `SkeletonTrapGoal.tick`: springing a skeleton trap draws the three
-    /// additional horses' nokortal velocity scatter from the original trap
+    /// additional horses' horizontal velocity scatter from the original trap
     /// horse's own `random` after each rider is created.
     #[test]
     #[ignore = "needs prepared resources in NOKOR_TEST_RESOURCES"]

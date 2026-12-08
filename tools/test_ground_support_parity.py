@@ -33,17 +33,17 @@ def selection_corpus():
 
 
 def state_corpus():
-    def initial(flags):return dict(grounded=bool(flags&1),nokortal=bool(flags&2),empty=bool(flags&4),support=[17,-64,-33] if flags&8 else None)
-    def op(mode,grounded,nokortal,movement,results,fail,bounds=None):
-        return dict(mode=mode,grounded=grounded,nokortal=nokortal,movement=None if movement is None else list(map(bits,movement)),results=results,fail=fail,box=list(map(bits,bounds or [-.3,1,-.3,.3,2.8,.3])))
+    def initial(flags):return dict(grounded=bool(flags&1),horizontal=bool(flags&2),empty=bool(flags&4),support=[17,-64,-33] if flags&8 else None)
+    def op(mode,grounded,horizontal,movement,results,fail,bounds=None):
+        return dict(mode=mode,grounded=grounded,horizontal=horizontal,movement=None if movement is None else list(map(bits,movement)),results=results,fail=fail,box=list(map(bits,bounds or [-.3,1,-.3,.3,2.8,.3])))
     for flags in range(16):
         for mode in range(3):
             for grounded in [False,True]:
-                for nokortal in [False,True]:
+                for horizontal in [False,True]:
                     for movement in [None,[0,0,0],[.2,-.5,.3]]:
                         for first in [None,[1,2,3]]:
                             for second in [None,[-4,-5,-6]]:
-                                for fail in [-1,0,1,2]:yield dict(initial=initial(flags),ops=[op(mode,grounded,nokortal,movement,[first,second],fail)])
+                                for fail in [-1,0,1,2]:yield dict(initial=initial(flags),ops=[op(mode,grounded,horizontal,movement,[first,second],fail)])
     rng=random.Random(0x47524f554e445354)
     points=[None,[0,0,0],[17,-64,-33],[2147483647,-2147483648,2147483647]]
     choices=[-1,-0.0,0,1e-8,.3,1,1e16,float('nan')]
@@ -93,7 +93,7 @@ def main():
             print(f'{side}: {matched:,} ground-{group} lines match',flush=True)
         references.append(dict(side=side,jar_sha256=lab.digest(jar,'sha256'),results=results))
     base.ensure_sources_unchanged(sources,tested);base.ensure_sources_unchanged(fixture_paths,fixtures)
-    report=dict(schema=1,minecraft=lock['minecraft']['version'],manifest_sha1=lock['minecraft']['manifest_sha1'],platform=platform.platform(),java=subprocess.check_output(['java','--version'],text=True).splitlines()[0],rustc=subprocess.check_output(['rustc','--version'],text=True).strip(),fixtures=counts,sources_sha256=tested,fixtures_sha256=fixtures,references=references,scope='Actual CollisionGetter.findSupportingBlock over controlled collision metadata/shapes/providers, plus Entity.checkSupportingBlock and both setOnGroundWithMovement overloads over sequential support-query snapshots. Selection compares nearest block-center distance, ties, full scan order and failures. Ground-state checks compare thin foot bounds, previous-nokortal-footprint fallback, null movement, retained/cleared support, flags and partial state on errors across mutation sequences. Registry/context scanning has separate integration coverage; live player grounding, movement lifecycle and gameplay remain pending.')
+    report=dict(schema=1,minecraft=lock['minecraft']['version'],manifest_sha1=lock['minecraft']['manifest_sha1'],platform=platform.platform(),java=subprocess.check_output(['java','--version'],text=True).splitlines()[0],rustc=subprocess.check_output(['rustc','--version'],text=True).strip(),fixtures=counts,sources_sha256=tested,fixtures_sha256=fixtures,references=references,scope='Actual CollisionGetter.findSupportingBlock over controlled collision metadata/shapes/providers, plus Entity.checkSupportingBlock and both setOnGroundWithMovement overloads over sequential support-query snapshots. Selection compares nearest block-center distance, ties, full scan order and failures. Ground-state checks compare thin foot bounds, previous-horizontal-footprint fallback, null movement, retained/cleared support, flags and partial state on errors across mutation sequences. Registry/context scanning has separate integration coverage; live player grounding, movement lifecycle and gameplay remain pending.')
     lab.write_json(report_path,report);print(f'Scoped ground support parity passed: {report_path}',flush=True)
 
 

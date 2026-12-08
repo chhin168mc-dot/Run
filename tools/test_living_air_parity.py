@@ -20,7 +20,7 @@ def corpus():
     def bits(v):return struct.pack('>d',float(v)).hex()
     def single(v):return struct.pack('>f',float(v)).hex()
     def row(**kw):
-        f=dict(mode='air',input=[.4,0,.8],velocity=[.1,-.08,-.2],after_velocity=[.3,-.6,.9],fall=6,friction=.6,friction_modifier=1,drag_modifier=1,speed=.1,flying_speed=.02,yaw=37,ground=[True,True],climb=[False,False],scaffolding=False,suppress=False,player=False,nokortal=False,jumping=False,snow=False,after_nokortal=False,after_jumping=False,after_snow=False,powder_tag=False,boots=False,levitation=None,client=False,chunk=True,gravity=.08,y=64,min_y=-64,discard=False,omni=False,yaw_mutate=False,move_mutate=False,fail=-1)
+        f=dict(mode='air',input=[.4,0,.8],velocity=[.1,-.08,-.2],after_velocity=[.3,-.6,.9],fall=6,friction=.6,friction_modifier=1,drag_modifier=1,speed=.1,flying_speed=.02,yaw=37,ground=[True,True],climb=[False,False],scaffolding=False,suppress=False,player=False,horizontal=False,jumping=False,snow=False,after_horizontal=False,after_jumping=False,after_snow=False,powder_tag=False,boots=False,levitation=None,client=False,chunk=True,gravity=.08,y=64,min_y=-64,discard=False,omni=False,yaw_mutate=False,move_mutate=False,fail=-1)
         f.update(kw)
         for k in ['input','velocity','after_velocity']:f[k]=[bits(v) for v in f[k]]
         for k in ['fall','friction_modifier','drag_modifier','gravity','y']:f[k]=bits(f[k])
@@ -46,7 +46,7 @@ def corpus():
     for ground in [[False],[True],[True,False],[False,True]]:
         for climb in [[False],[True],[False,True],[True,False]]:
             for bits_mask in range(256):
-                flags={k:bool(bits_mask&(1<<i)) for i,k in enumerate(['player','scaffolding','suppress','after_nokortal','after_jumping','after_snow','powder_tag','boots'])}
+                flags={k:bool(bits_mask&(1<<i)) for i,k in enumerate(['player','scaffolding','suppress','after_horizontal','after_jumping','after_snow','powder_tag','boots'])}
                 yield row(mode='relative',ground=ground,climb=climb,**flags)
     for levitation in [None,0,1,255,2147483647]:
         for client in [False,True]:
@@ -54,9 +54,9 @@ def corpus():
                 for y in [-float('inf'),-64,-63,0,float('inf'),float('nan')]:
                     for discard in [False,True]:
                         for omni in [False,True]:
-                            for fail in range(-1,24):yield row(levitation=levitation,client=client,chunk=chunk,y=y,discard=discard,omni=omni,fail=fail,move_mutate=True,yaw_mutate=True,climb=[True],after_nokortal=True,player=True,suppress=True)
+                            for fail in range(-1,24):yield row(levitation=levitation,client=client,chunk=chunk,y=y,discard=discard,omni=omni,fail=fail,move_mutate=True,yaw_mutate=True,climb=[True],after_horizontal=True,player=True,suppress=True)
     rng=random.Random(0x414952)
-    flags=['player','scaffolding','suppress','nokortal','jumping','snow','after_nokortal','after_jumping','after_snow','powder_tag','boots','client','chunk','discard','omni','yaw_mutate','move_mutate']
+    flags=['player','scaffolding','suppress','horizontal','jumping','snow','after_horizontal','after_jumping','after_snow','powder_tag','boots','client','chunk','discard','omni','yaw_mutate','move_mutate']
     for _ in range(12000):
         f={k:bool(rng.randrange(2)) for k in flags}
         for k in ['friction','speed','flying_speed','friction_modifier','drag_modifier','gravity','yaw']:f[k]=rng.choice(vals) if rng.randrange(3)==0 else rng.uniform(-2,2)

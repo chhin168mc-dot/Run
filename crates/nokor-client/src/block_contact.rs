@@ -621,7 +621,7 @@ mod tests {
     }
 
     /// A recorded original walks its axes in `axisStepOrder`: y first, then the longer
-    /// nokortal axis, with a fresh step per axis.
+    /// horizontal axis, with a fresh step per axis.
     #[test]
     fn an_axis_original_walks_y_first_then_the_longer_axis() {
         let mut grid = Grid {

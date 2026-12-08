@@ -21,9 +21,9 @@ pub(super) fn rows<'a>(
     let mut rows = Vec::new();
     for (option, label) in D::ALL.into_iter().zip(values) {
         let section = match option {
-            D::SafeNokortal => Some("HUD Safe Zone"),
-            D::ButtonsNokortal => Some("Button Safe Zone"),
-            D::InterfaceNokortal => Some("Interface Safe Zone"),
+            D::SafeHorizontal => Some("HUD Safe Zone"),
+            D::ButtonsHorizontal => Some("Button Safe Zone"),
+            D::InterfaceHorizontal => Some("Interface Safe Zone"),
             _ => None,
         };
         if let Some(title) = section {

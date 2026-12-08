@@ -98,9 +98,9 @@ EndPortalFrameBlock.rotate	skip:data		rotation results come from the exported Bl
 EndPortalFrameBlock.createBlockStateDefinition	skip:data		facing and eye properties come from the block state tables
 EntityBlock.getListener	inline	crates/nokor-client/src/game/blocks/sculk.rs::Game::post_game_event	gap: minor: listeners within reach are found in post_game_event, which reads only the sculk listener tables
 EyeblossomBlock.randomTick	port	crates/nokor-world/src/level/timeline.rs::Sim::eyeblossom_tick	random tick runs tryChangingState and picks the long switch sound
-FaceAttachedNokortalDirectionalBlock.canAttach	inline	crates/nokor-world/src/level/survive.rs::Sim::can_survive_class	the sturdy-face test on the attached side is inline in the FaceAttached arm
-FaceAttachedNokortalDirectionalBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	FaceAttached arm: tries the nearest looking directions and keeps the first that survives
-FaceAttachedNokortalDirectionalBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	FaceAttached arm: breaks when the attached side is no longer sturdy
+FaceAttachedHorizontalDirectionalBlock.canAttach	inline	crates/nokor-world/src/level/survive.rs::Sim::can_survive_class	the sturdy-face test on the attached side is inline in the FaceAttached arm
+FaceAttachedHorizontalDirectionalBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	FaceAttached arm: tries the nearest looking directions and keeps the first that survives
+FaceAttachedHorizontalDirectionalBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	FaceAttached arm: breaks when the attached side is no longer sturdy
 FallingBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	FallingBlock arm schedules the falling tick (2, or 5 for dragon egg) then the default shape
 FarmlandBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	Farmland arm schedules a 1-tick check when the block above changes and farmland cannot survive
 FarmlandBlock.canSurvive	port	crates/nokor-world/src/level/survive.rs::Sim::can_survive_class	Farmland arm: survives when the block above is not solid or maintains farmland
@@ -110,8 +110,8 @@ FarmlandBlock.randomTick	port	crates/nokor-world/src/level/tick.rs::Sim::farmlan
 FarmlandBlock.turnToBaseBlock	port	crates/nokor-world/src/level/tick.rs::Sim::turn_to_base_block	the base block is set and Block.pushEntitiesUp goes out as the push_entities_up block event
 FarmlandBlock.isNearWater	inline	crates/nokor-world/src/level/tick.rs::Sim::farmland_random_tick	the 9x2x9 inline search matches vanilla's predicate, `state.getFluidState().is(FluidTags.WATER)` (sources and flowing water alike), not a block tag
 FenceBlock.isSameFence	inline	crates/nokor-world/src/level/shapes.rs::Sim::fence_connects_to	the same-fence test (fence tag and wooden match) is inline in fence_connects_to
-FenceBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	Fence arm: each nokortal side connects per neighbour and waterlogged from the spot
-FenceBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	Fence arm: waterlogged tick and the nokortal side connection update
+FenceBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	Fence arm: each horizontal side connects per neighbour and waterlogged from the spot
+FenceBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	Fence arm: waterlogged tick and the horizontal side connection update
 FenceBlock.createBlockStateDefinition	skip:data		north, east, south, west and waterlogged properties come from the block state tables
 FireBlock.makeShapes	skip:data		the per-age and per-side outline shapes come from the per-state shape table
 FireBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	Fire arm: keeps the fire with its age when it can survive, else air

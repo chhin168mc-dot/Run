@@ -5193,7 +5193,7 @@ def check_flow_push(host, guest, out):
         host('command', command=f'fill {x-1} {y} {z-1} {x+8} {y+1} {z+1} minecraft:stone')
         host('command', command=f'fill {x} {y} {z} {x+7} {y+2} {z} minecraft:air')
         host('command', command=f'setblock {x} {y} {z} minecraft:water')
-        # Enclosed source pool, whose centre has no nokortal current.
+        # Enclosed source pool, whose centre has no horizontal current.
         host('command', command=f'fill {x+2} {y} {z+2} {x+6} {y+1} {z+6} minecraft:stone')
         host('command', command=f'fill {x+3} {y} {z+3} {x+5} {y} {z+5} minecraft:water')
         host('command', command=f'fill {x+3} {y+1} {z+3} {x+5} {y+3} {z+5} minecraft:air')
@@ -8792,7 +8792,7 @@ def check_sprint_hit_slowdown(host, guest, out):
     """A sprinting guest's full-strength hit on the host slows the guest and ends its sprint.
 
     Player.attack runs on the attacker's client too, and RemotePlayer.hurtClient lets it reach
-    causeExtraKnockback: the nokortal speed times 0.6 and setSprinting(false). Ctrl is released
+    causeExtraKnockback: the horizontal speed times 0.6 and setSprinting(false). Ctrl is released
     before the hit (the sprint holds while W stays down), so only the hit can end it. Input and
     the click run in one control script so command latency cannot carry the guest past the host.
     The guest builds its sprint speed with a run-up: an absolute /tp zeroes the speed, as
@@ -8840,7 +8840,7 @@ def check_sprint_hit_slowdown(host, guest, out):
             'state',
             'key w up',
         ], every=True)
-        nokortal = lambda p: round(math.hypot(p['velocity'][0], p['velocity'][2]), 4)
+        horizontal = lambda p: round(math.hypot(p['velocity'][0], p['velocity'][2]), 4)
         states = [r['player'] for r in replies if 'player' in r]
         logs = host('hurtlog').get('players', [])
         victim_log = next((p for p in logs if p.get('name') == host.player), {})
@@ -8858,8 +8858,8 @@ def check_sprint_hit_slowdown(host, guest, out):
         host('command', command='effect clear @s minecraft:resistance')
     guest.shot(out, 'sprint-hit-slowdown')
     seen = {
-        'before': None if before is None else {'sprinting': before['sprinting'], 'speed': nokortal(before)},
-        'after': [{'sprinting': p['sprinting'], 'speed': nokortal(p)} for p in after],
+        'before': None if before is None else {'sprinting': before['sprinting'], 'speed': horizontal(before)},
+        'after': [{'sprinting': p['sprinting'], 'speed': horizontal(p)} for p in after],
         'attack': attack,
     }
     assert attack, f'the guest did not hit the host: {seen}'

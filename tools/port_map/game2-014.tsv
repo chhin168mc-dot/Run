@@ -8,13 +8,13 @@ IceBlock.randomTick	port	crates/nokor-world/src/level/tick.rs::Sim::random_tick_
 InfestedBlock.spawnInfestation	inline	crates/nokor-client/src/game.rs::Game::break_block_as_player	silverfish at the broken block's bottom centre when blocks drop and there is no silk touch; poof via mob_poof
 InfestedBlock.infestedStateByHost	inline	crates/nokor-client/src/game/mobs/creatures/mod.rs::Game::handle_mob_events	the name swap minecraft:X to minecraft:infested_X in MobEvent::Infest; the host list is checked by the silverfish goals
 InfestedBlock.getNewStateWithProperties	inline	crates/nokor-client/src/game/mobs/creatures/mod.rs::Game::handle_mob_events	property copy is the same name swap; the map cache is java
-IronBarsBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	arms per nokortal side and waterlogged from the replaced fluid
+IronBarsBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	arms per horizontal side and waterlogged from the replaced fluid
 IronBarsBlock.updateShape	port	crates/nokor-world/src/level/shapes.rs::Sim::update_shape_class	waterlogged tick and side attachment
 IronBarsBlock.skipRendering	port	crates/nokor-world/src/block_render.rs::FaceVisibility::skips	bars face culling for the mesher
 IronBarsBlock.createBlockStateDefinition	skip:data	-	state properties come from the data tables
 JigsawBlock.rotate	port	crates/nokor-world/src/worldgen/structure.rs::StateTransforms::rotate	orientation property through the rotate table
 JigsawBlock.mirror	port	crates/nokor-world/src/worldgen/structure.rs::StateTransforms::mirror	orientation property through the mirror table
-JigsawBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	orientation from clicked face and nokortal facing
+JigsawBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class	orientation from clicked face and horizontal facing
 JigsawBlock.useWithoutItem	port	crates/nokor-world/src/level/interact.rs::Sim::use_without_item	a game master gets the jigsaw editor (game/administration/jigsaw_edit.rs)
 JukeboxBlock.setPlacedBy	port	crates/nokor-client/src/game/blocks/jukebox.rs::Game::jukebox_placed	the item's block_entity_data RecordItem turns has_record on, after apply_placed_item filled the block entity
 JukeboxBlock.useWithoutItem	port	crates/nokor-client/src/game/blocks/jukebox.rs::Game::use_jukebox	takes the disc out through eject_record when one is in

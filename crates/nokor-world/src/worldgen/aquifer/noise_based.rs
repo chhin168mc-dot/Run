@@ -132,7 +132,7 @@ struct Cells {
     y: [i32; 12],
     z: [i32; 12],
     /// `dx * dx + dz * dz` from the cell's location to the current column.
-    nokortal: [i32; 12],
+    horizontal: [i32; 12],
 }
 
 pub struct NoiseBasedAquifer<P, F, B> {
@@ -150,7 +150,7 @@ pub struct NoiseBasedAquifer<P, F, B> {
     surfaces: HashMap<i64, i32>,
     /// The anchor `cells` holds, once all 12 of its cells are in the grid.
     anchor: Option<[i32; 3]>,
-    /// The column `cells.nokortal` was computed for.
+    /// The column `cells.horizontal` was computed for.
     column: [i32; 2],
     cells: Cells,
     skip_above_y: i32,
@@ -226,7 +226,7 @@ impl<P: FluidPicker, F: PositionalRandom, B: AquiferBlockStates> NoiseBasedAquif
                 x: [0; 12],
                 y: [0; 12],
                 z: [0; 12],
-                nokortal: [0; 12],
+                horizontal: [0; 12],
             },
             skip_above_y: 0,
             schedule: false,
@@ -381,7 +381,7 @@ impl<P: FluidPicker, F: PositionalRandom, B: AquiferBlockStates> NoiseBasedAquif
                 cells.x[to] = cells.x[to - 2];
                 cells.y[to] = cells.y[to - 2];
                 cells.z[to] = cells.z[to - 2];
-                cells.nokortal[to] = cells.nokortal[to - 2];
+                cells.horizontal[to] = cells.horizontal[to - 2];
             }
             for (slot, dx, dz) in [(0, 0, 0), (1, 0, 1), (6, 1, 0), (7, 1, 1)] {
                 self.load_cell(slot, [dx, -1, dz], grid, column)?;
@@ -442,16 +442,16 @@ impl<P: FluidPicker, F: PositionalRandom, B: AquiferBlockStates> NoiseBasedAquif
         self.cells.x[slot] = px;
         self.cells.y[slot] = py;
         self.cells.z[slot] = pz;
-        self.cells.nokortal[slot] = ax.wrapping_mul(ax).wrapping_add(az.wrapping_mul(az));
+        self.cells.horizontal[slot] = ax.wrapping_mul(ax).wrapping_add(az.wrapping_mul(az));
         Ok(())
     }
-    /// Recomputes every cell's nokortal distance to `column`.
+    /// Recomputes every cell's horizontal distance to `column`.
     fn measure_column(&mut self) {
         let [x, z] = self.column;
         for i in 0..12 {
             let ax = self.cells.x[i].wrapping_sub(x);
             let az = self.cells.z[i].wrapping_sub(z);
-            self.cells.nokortal[i] = ax.wrapping_mul(ax).wrapping_add(az.wrapping_mul(az));
+            self.cells.horizontal[i] = ax.wrapping_mul(ax).wrapping_add(az.wrapping_mul(az));
         }
     }
     #[inline(always)]
@@ -660,7 +660,7 @@ impl<P: FluidPicker, F: PositionalRandom, B: AquiferBlockStates> NoiseBasedAquif
         let mut indices = [0usize; 4];
         for i in 0..12 {
             let ay = self.cells.y[i].wrapping_sub(y);
-            let distance = self.cells.nokortal[i].wrapping_add(ay.wrapping_mul(ay));
+            let distance = self.cells.horizontal[i].wrapping_add(ay.wrapping_mul(ay));
             let index = self.cells.index[i] as usize;
             // Equal distances insert before existing entries, as in vanilla.
             if distance <= distances[0] {

@@ -49,7 +49,7 @@ Roar.start	inline	crates/nokor-client/src/mobs/warden_brain.rs::B::try_start	Roa
 Roar.stop	inline	crates/nokor-client/src/mobs/warden_brain.rs::B::do_stop	Roar arm: standing pose, roar target becomes the attack target
 SetRoarTarget.create	inline	crates/nokor-client/src/mobs/warden_brain.rs::B::try_start	SetRoarTarget arm: entity_angry_at and can_target, clears cant-reach memory
 Sniffing.stop	inline	crates/nokor-client/src/mobs/warden_brain.rs::B::do_stop	Sniffing arm: standing pose, anger +35 for a target within 6x20, disturbance location
-SonicBoom.checkExtraStartConditions	inline	crates/nokor-client/src/mobs/warden_brain.rs::B::try_start	SonicBoom arm: target within 15 nokortally and 20 vertically
+SonicBoom.checkExtraStartConditions	inline	crates/nokor-client/src/mobs/warden_brain.rs::B::try_start	SonicBoom arm: target within 15 horizontally and 20 vertically
 BodyRotationControl.rotateBodyIfNecessary	inline	crates/nokor-client/src/mobs/control.rs::Mob::body_rotation_tick	rotate_if_necessary on body_yaw in the standing-still branches
 BodyRotationControl.rotateHeadIfNecessary	inline	crates/nokor-client/src/mobs/control.rs::Mob::body_rotation_tick	rotate_if_necessary on head_yaw in the moving branch
 BodyRotationControl.isMoving	inline	crates/nokor-client/src/mobs/control.rs::Mob::body_rotation_tick	moved distance squared against ARRIVED

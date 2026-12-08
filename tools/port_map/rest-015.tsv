@@ -39,7 +39,7 @@ ListPlayersCommand.listPlayersWithUuids	inline	crates/nokor-client/src/game/admi
 ListPlayersCommand.format	inline	crates/nokor-client/src/game/administration/commands/mod.rs::Game::execute_command	gap: minor: same hard-coded 1 of 8 summary as the list arm
 LocateCommand.getHolders	port	crates/nokor-client/src/game/administration/commands/mod.rs::Game::structure_tag	gap: minor: resolves a #tag to its structures; an unknown id is not validated here
 LocateCommand.showLocateResult	inline	crates/nokor-client/src/game/administration/commands/mod.rs::Game::cmd_locate	distance (2D for structures, 3D for biomes) and the success message
-LocateCommand.dist	inline	crates/nokor-client/src/game/administration/commands/mod.rs::Game::cmd_locate	floored nokortal distance computed in cmd_locate
+LocateCommand.dist	inline	crates/nokor-client/src/game/administration/commands/mod.rs::Game::cmd_locate	floored horizontal distance computed in cmd_locate
 LocateCommand.locatePoi	port	crates/nokor-client/src/game/administration/commands/mod.rs::Game::cmd_locate_poi	PoiManager.findClosestWithType within 256 blocks of the source, over the loaded chunks
 LookAt.LookAtEntity.perform	port	crates/nokor-client/src/game/administration/commands/world_cmds.rs::Game::cmd_rotate	facing-entity branch of cmd_rotate; look_at does the yaw and pitch math
 LootCommand.register	port	crates/nokor-command/src/tree_world.rs::loot	loot literal with loot/mine/kill/fish/replace/insert/give/spawn

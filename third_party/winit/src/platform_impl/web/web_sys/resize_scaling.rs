@@ -248,8 +248,8 @@ impl ResizeScaleInternal {
             return PhysicalSize::new(0, 0);
         }
 
-        let nokortal = match writing_mode.as_str() {
-            _ if writing_mode.starts_with("nokortal") => true,
+        let horizontal = match writing_mode.as_str() {
+            _ if writing_mode.starts_with("horizontal") => true,
             _ if writing_mode.starts_with("vertical") | writing_mode.starts_with("sideways") => {
                 false
             },
@@ -257,12 +257,12 @@ impl ResizeScaleInternal {
             "lr" | "lr-tb" | "rl" => true,
             "tb" | "tb-lr" | "tb-rl" => false,
             _ => {
-                warn!("unrecognized `writing-mode`, assuming nokortal");
+                warn!("unrecognized `writing-mode`, assuming horizontal");
                 true
             },
         };
 
-        if nokortal {
+        if horizontal {
             PhysicalSize::new(entry.inline_size() as u32, entry.block_size() as u32)
         } else {
             PhysicalSize::new(entry.block_size() as u32, entry.inline_size() as u32)

@@ -1,7 +1,7 @@
 use super::{Aim, Damage, DamageLevel, Mob};
 
 impl Mob {
-    /// `damage` of a blow dealt by a projectile (`motion`: its nokortal movement) whose owner
+    /// `damage` of a blow dealt by a projectile (`motion`: its horizontal movement) whose owner
     /// is `aim`.
     pub fn damage_projectile(
         &mut self,

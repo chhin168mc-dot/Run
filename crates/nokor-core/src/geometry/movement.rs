@@ -216,7 +216,7 @@ pub fn try_resolve_step_movement<S: Collides, E>(
                 step_box,
                 &shapes,
             );
-            if candidate.nokortal_distance_squared() > resolved.nokortal_distance_squared() {
+            if candidate.horizontal_distance_squared() > resolved.horizontal_distance_squared() {
                 return Ok(candidate.subtract(Vec3::new(
                     0.0,
                     aabb.min(Axis::Y) - step_box.min(Axis::Y),
@@ -228,7 +228,7 @@ pub fn try_resolve_step_movement<S: Collides, E>(
     Ok(resolved)
 }
 
-/// Resolve vanilla's Y-first, magnitude-dependent nokortal axis ordering.
+/// Resolve vanilla's Y-first, magnitude-dependent horizontal axis ordering.
 ///
 /// The caller must supply vanilla-equivalent block/entity/world-border shapes.
 /// This helper does not collect shapes, step up, set grounded flags, modify

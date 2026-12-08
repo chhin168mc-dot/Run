@@ -3206,7 +3206,7 @@ impl Game<'_> {
         if prop("powered") != Some("true") {
             return;
         }
-        // FACING is nokortal; getConnectedDirection is the face's direction.
+        // FACING is horizontal; getConnectedDirection is the face's direction.
         let facing = match prop("facing") {
             Some("north") => [0, 0, -1],
             Some("south") => [0, 0, 1],
@@ -9760,11 +9760,11 @@ impl Game<'_> {
                         let scroll =
                             self.mouse
                                 .on_scroll(raw_x, raw_y, discrete, wheel_sensitivity);
-                        let (nokortal_steps, vertical_steps) =
+                        let (horizontal_steps, vertical_steps) =
                             scroll.map_or((0, 0), |(_, steps)| steps);
                         if self.hotbar_scroll_canceled(
                             [scaled(raw_x), scaled(raw_y)],
-                            [nokortal_steps, vertical_steps],
+                            [horizontal_steps, vertical_steps],
                         ) {
                             return Ok(());
                         }

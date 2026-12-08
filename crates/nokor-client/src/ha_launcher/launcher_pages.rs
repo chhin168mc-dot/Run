@@ -4052,7 +4052,7 @@ impl Launcher {
                     ),
                     (
                         "Field of View (FOV)",
-                        "Nokortal camera view angle in degrees",
+                        "Horizontal camera view angle in degrees",
                         SettingControl::Slider {
                             value_label: &fov_str,
                             fraction: fov_frac,

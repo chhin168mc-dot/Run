@@ -147,7 +147,7 @@ pub struct Camera {
     pub eye_height: f32,
     /// The fraction of the current tick elapsed, 0 to 1.
     pub partial_tick: f32,
-    /// The nokortal rotation in degrees.
+    /// The horizontal rotation in degrees.
     pub yaw: f32,
     /// The vertical rotation in degrees; negative looks up.
     pub pitch: f32,
@@ -172,7 +172,7 @@ pub struct Camera {
 pub struct ClientInputOptions {
     /// Mouse sensitivity, normally between 0 and 1.
     pub sensitivity: f32,
-    /// Whether nokortal mouse movement is inverted.
+    /// Whether horizontal mouse movement is inverted.
     pub invert_x: bool,
     /// Whether vertical mouse movement is inverted.
     pub invert_y: bool,

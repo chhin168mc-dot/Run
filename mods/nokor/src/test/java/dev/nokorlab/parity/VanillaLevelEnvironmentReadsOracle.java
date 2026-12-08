@@ -120,7 +120,7 @@ public final class VanillaLevelEnvironmentReadsOracle {
             ? holder -> holder.is(TagKey.create(Registries.BIOME, Identifier.parse(selector.substring(1))))
             : holder -> holder.unwrapKey().orElseThrow().identifier().toString().equals(selector);
         int[] p = position(input.getAsJsonArray("position"));
-        var result = generator.getBiomeSource().findClosestBiome3d(new BlockPos(p[0],p[1],p[2]), input.get("radius").getAsInt(), input.get("nokortal").getAsInt(), input.get("vertical").getAsInt(), allowed, random, bounds);
+        var result = generator.getBiomeSource().findClosestBiome3d(new BlockPos(p[0],p[1],p[2]), input.get("radius").getAsInt(), input.get("horizontal").getAsInt(), input.get("vertical").getAsInt(), allowed, random, bounds);
         if (result == null) return JsonNull.INSTANCE;
         var output = new JsonObject();
         output.addProperty("biome", result.getSecond().unwrapKey().orElseThrow().identifier().toString());

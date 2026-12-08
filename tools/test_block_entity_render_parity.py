@@ -31,8 +31,8 @@ except ImportError:
 PARITY = lab.ROOT / 'mods/nokor/src/test/java/dev/nokorlab/parity'
 DYES = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple',
         'blue', 'brown', 'green', 'red', 'black']
-NOKORTAL = ['north', 'south', 'west', 'east']
-ALL = NOKORTAL + ['up', 'down']
+HORIZONTAL = ['north', 'south', 'west', 'east']
+ALL = HORIZONTAL + ['up', 'down']
 NO_OVERLAY = 10 << 16
 
 
@@ -50,18 +50,18 @@ def cases():
     for block in ['chest', 'trapped_chest', 'copper_chest', 'exposed_copper_chest', 'weathered_copper_chest',
                   'oxidized_copper_chest', 'waxed_copper_chest', 'waxed_exposed_copper_chest',
                   'waxed_weathered_copper_chest', 'waxed_oxidized_copper_chest']:
-        for facing in NOKORTAL:
+        for facing in HORIZONTAL:
             for kind in ['single', 'left', 'right']:
                 add(f'minecraft:{block}[facing={facing},type={kind}]', open=rng.choice([0.0, 0.25, 0.7, 1.0]))
-    for facing in NOKORTAL:
+    for facing in HORIZONTAL:
         add(f'minecraft:ender_chest[facing={facing}]', open=rng.choice([0.0, 0.5, 1.0]))
     texts = [['Hello', '', 'World', ''], ['A much longer line that cannot fit', 'mid', 'iii', 'WWWWWWWWWWWWWWW'],
              ['', '', '', ''], ['x', 'Sign text', '#1 (test)', '!']]
     for wood in ['oak', 'spruce', 'cherry', 'crimson', 'bamboo', 'pale_oak']:
         signs = [f'minecraft:{wood}_sign[rotation={r}]' for r in (0, 3, 8, 13)] + \
-                [f'minecraft:{wood}_wall_sign[facing={f}]' for f in NOKORTAL] + \
+                [f'minecraft:{wood}_wall_sign[facing={f}]' for f in HORIZONTAL] + \
                 [f'minecraft:{wood}_hanging_sign[rotation={r},attached={a}]' for r, a in ((0, 'false'), (6, 'true'), (11, 'false'))] + \
-                [f'minecraft:{wood}_wall_hanging_sign[facing={f}]' for f in NOKORTAL]
+                [f'minecraft:{wood}_wall_hanging_sign[facing={f}]' for f in HORIZONTAL]
         for block in signs:
             side = lambda: {'lines': rng.choice(texts), 'color': rng.choice(DYES), 'glowing': rng.random() < 0.4}
             add(block, sign={'front': side(), 'back': side(), 'near': rng.random() < 0.5})
@@ -85,7 +85,7 @@ def cases():
         for r in (0, 5, 12):
             add(f'minecraft:{color}_banner[rotation={r}]',
                 patterns=[[rng.choice(patterns), rng.choice(DYES)] for _ in range(rng.randint(0, 3))])
-        for f in NOKORTAL:
+        for f in HORIZONTAL:
             add(f'minecraft:{color}_wall_banner[facing={f}]',
                 patterns=[[rng.choice(patterns), rng.choice(DYES)] for _ in range(rng.randint(0, 2))])
     add('minecraft:blue_banner[rotation=2]', patterns=[[rng.choice(patterns), rng.choice(DYES)] for _ in range(17)])
@@ -99,7 +99,7 @@ def cases():
         wall = skull.replace('_skull', '_wall_skull').replace('_head', '_wall_head')
         for r in (0, 4, 9):
             add(f'minecraft:{skull}[rotation={r}]', skullAnimation=[rng.random() < 0.5, rng.randint(0, 80)])
-        for f in NOKORTAL:
+        for f in HORIZONTAL:
             add(f'minecraft:{wall}[facing={f}]', skullAnimation=[rng.random() < 0.5, rng.randint(0, 80)])
     for color in [None, 'white', 'light_gray', 'purple', 'black']:
         name = 'shulker_box' if color is None else f'{color}_shulker_box'
@@ -107,15 +107,15 @@ def cases():
             p = rng.choice([0.0, 0.0, 0.3, 1.0])
             add(f'minecraft:{name}[facing={f}]', progress=p, progressOld=max(0.0, p - 0.1))
     for attach in ['floor', 'ceiling', 'single_wall', 'double_wall']:
-        for f in NOKORTAL:
-            shake = rng.choice([None] + NOKORTAL)
+        for f in HORIZONTAL:
+            shake = rng.choice([None] + HORIZONTAL)
             extra = {'bellTicks': rng.randint(0, 50)}
             if shake:
                 extra['shake'] = shake
             add(f'minecraft:bell[attachment={attach},facing={f}]', **extra)
     sherds = ['', 'minecraft:brick', 'minecraft:angler_pottery_sherd', 'minecraft:skull_pottery_sherd',
               'minecraft:heart_pottery_sherd', 'minecraft:flow_pottery_sherd']
-    for f in NOKORTAL:
+    for f in HORIZONTAL:
         for wobble in [None, ['POSITIVE', 0.3], ['NEGATIVE', 0.6], ['POSITIVE', 1.2]]:
             extra = {'sherds': [rng.choice(sherds) for _ in range(4)]}
             if wobble:
@@ -131,13 +131,13 @@ def cases():
         add('minecraft:enchanting_table', book={'time': rng.randint(0, 2000), 'flip': rng.uniform(-3, 3),
                                                'oFlip': rng.uniform(-3, 3), 'open': o, 'oOpen': max(0.0, o - 0.1),
                                                'rot': rng.uniform(-3.1, 3.1), 'oRot': rng.uniform(-3.1, 3.1)})
-    for f in NOKORTAL:
+    for f in HORIZONTAL:
         add(f'minecraft:lectern[facing={f},has_book=true]')
         add(f'minecraft:lectern[facing={f},has_book=false]')
     for prefix in ['', 'exposed_', 'weathered_', 'oxidized_', 'waxed_', 'waxed_exposed_',
                    'waxed_weathered_', 'waxed_oxidized_']:
         for pose in ['standing', 'running', 'sitting', 'star']:
-            add(f'minecraft:{prefix}copper_golem_statue[facing={rng.choice(NOKORTAL)},copper_golem_pose={pose}]')
+            add(f'minecraft:{prefix}copper_golem_statue[facing={rng.choice(HORIZONTAL)},copper_golem_pose={pose}]')
     for _ in range(8):
         add('minecraft:beacon', gameTime=rng.randint(0, 10 ** 6),
             camera=[rng.uniform(-300, 300), 70.0, rng.uniform(-300, 300)],

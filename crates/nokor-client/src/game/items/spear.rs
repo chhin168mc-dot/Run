@@ -480,7 +480,7 @@ impl Game<'_> {
             && let Some(r) = self.remote.as_mut()
         {
             let pos = [p.position.x, p.position.y, p.position.z];
-            let (g, c) = (p.ground.on_ground, p.collision.nokortal);
+            let (g, c) = (p.ground.on_ground, p.collision.horizontal);
             let pkt = if riding {
                 Some(nokor_protocol::packets::play::Serverbound::MovePlayerRot(
                     nokor_protocol::packets::play::MovePlayerRot {

@@ -221,7 +221,7 @@ HopperBlock.makeShapes	skip:java		builds the VoxelShape arrays; shapes are data
 HopperBlock.onPlace	port	crates/nokor-world/src/level/hooks.rs::Sim::on_place
 HopperBlock.rotate	port	crates/nokor-world/src/worldgen/structure.rs::StateTransforms::rotate
 HopperBlock.useWithoutItem	port	crates/nokor-world/src/level/interact.rs::Sim::use_without_item
-NokortalDirectionalBlock.rotate	port	crates/nokor-world/src/worldgen/structure.rs::StateTransforms::rotate
+HorizontalDirectionalBlock.rotate	port	crates/nokor-world/src/worldgen/structure.rs::StateTransforms::rotate
 HugeMushroomBlock.createBlockStateDefinition	skip:data		block state definition is data (blocks table in nokor-items)
 HugeMushroomBlock.getStateForPlacement	port	crates/nokor-world/src/level/place.rs::Sim::placement_class
 HugeMushroomBlock.mirror	port	crates/nokor-world/src/worldgen/structure.rs::StateTransforms::mirror

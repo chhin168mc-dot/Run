@@ -28,8 +28,8 @@ except ImportError:
     import lab, test_rust_parity as base, test_model_baking_parity as baking
 
 PARITY = lab.ROOT / 'mods/nokor/src/test/java/dev/nokorlab/parity'
-NOKORTAL = ['north', 'south', 'west', 'east']
-ALL = ['down', 'up'] + NOKORTAL
+HORIZONTAL = ['north', 'south', 'west', 'east']
+ALL = ['down', 'up'] + HORIZONTAL
 FRAME = ['minecraft:prismarine', 'minecraft:prismarine_bricks', 'minecraft:sea_lantern', 'minecraft:dark_prismarine']
 WATERY = ['minecraft:water', 'minecraft:water[level=3]', 'minecraft:bubble_column', 'minecraft:seagrass',
           'minecraft:kelp_plant', 'minecraft:oak_slab[waterlogged=true]', 'minecraft:oak_stairs[waterlogged=true]']
@@ -93,7 +93,7 @@ def cases():
     # Bells: rings from any side (and odd data values), raiders and other mobs nearby.
     for i in range(40):
         attach = rng.choice(['floor', 'ceiling', 'single_wall', 'double_wall'])
-        block = f'minecraft:bell[attachment={attach},facing={rng.choice(NOKORTAL)}]'
+        block = f'minecraft:bell[attachment={attach},facing={rng.choice(HORIZONTAL)}]'
         p = pos()
         entities = []
         for _ in range(rng.choice([0, 1, 2, 5, 12, 25])):
@@ -142,7 +142,7 @@ def cases():
     for i in range(24):
         head = rng.choice(['dragon', 'piglin'])
         wall = rng.random() < 0.5
-        prop = f'facing={rng.choice(NOKORTAL)}' if wall else f'rotation={rng.randint(0, 15)}'
+        prop = f'facing={rng.choice(HORIZONTAL)}' if wall else f'rotation={rng.randint(0, 15)}'
         name = f'minecraft:{head}_wall_head' if wall else f'minecraft:{head}_head'
         powered = rng.random() < 0.5
         steps = []
@@ -161,7 +161,7 @@ def cases():
             if rng.random() < 0.15:
                 step['event'] = [rng.choice([1, 1, 1, 2]), rng.choice([0, 1, 0, 1, 2, -1])]
             steps.append(step)
-        add('pot', f'minecraft:decorated_pot[facing={rng.choice(NOKORTAL)}]', steps)
+        add('pot', f'minecraft:decorated_pot[facing={rng.choice(HORIZONTAL)}]', steps)
     # End gateways: the server copy's portalTick (triggerCooldown every 2400
     # ticks, entities entering) sends block event 1 to the client copy, whose
     # beamAnimationTick and TheEndGatewayRenderer draw the beam; saved ages
@@ -181,7 +181,7 @@ def cases():
     # a double chest), other events ignored; the neighbour a double half
     # connects to may be its other half or not (wrong block, type, facing).
     for i in range(48):
-        facing = rng.choice(NOKORTAL)
+        facing = rng.choice(HORIZONTAL)
         partner = None
         world = {}
         if rng.random() < 0.2:
@@ -197,7 +197,7 @@ def cases():
                 if r < 0.1:
                     other_kind = kind
                 elif r < 0.2:
-                    other_facing = rng.choice([d for d in NOKORTAL if d != facing])
+                    other_facing = rng.choice([d for d in HORIZONTAL if d != facing])
                 elif r < 0.3:
                     other_name = rng.choice([c for c in CHESTS if c != name])
                 elif r < 0.35:
