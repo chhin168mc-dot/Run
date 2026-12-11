@@ -8,7 +8,7 @@ name: android
 #
 # The release key is nokor-client/nokor's, in its `release` environment, which only the protected `nokor`
 # branch and v* tags reach (a ruleset lets only admins push those tags); JuanLuci/nokor held it before. Every other
-# build, and every build elsewhere, is Nokor Preview (io.github.juanluci.nokor.preview, build_apk.py --preview),
+# build, and every build elsewhere, is NokorLauncher (vvc.nokorlauncher.mc, build_apk.py --preview),
 # installed beside the release and signed with the repository's own test key in NOKOR_DEBUG_KEYSTORE_BASE64 (alias
 # nokor-debug, password android); a tag elsewhere publishes nothing.
 on:

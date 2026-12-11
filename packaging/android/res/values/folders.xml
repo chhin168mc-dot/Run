@@ -1,3 +1,3 @@
 <resources>
-    <string name="open_folder_failed">No file manager could open the folder. Open the Files app and choose Nokor in its menu.</string>
+    <string name="open_folder_failed">No file manager could open the folder. Open the Files app and choose NokorLauncher in its menu, or look in Android/data/vvc.nokorlauncher.mc/files.</string>
 </resources>

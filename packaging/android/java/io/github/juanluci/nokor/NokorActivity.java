@@ -160,20 +160,20 @@ public class NokorActivity extends NativeActivity {
     /** The game has drawn: the window may show (firstFrame). */
     private volatile boolean drawn;
 
-    /** Shared storage's Nokor folder when the player allowed the app to use it, else null:
-     *  NokorDev for Nokor Dev (build_apk.py --dev) and NokorPreview for Nokor Preview
-     *  (--preview), which keep out of the release's. */
+    /** The game's folder: the app's own folder in shared storage,
+     *  Android/data/<package>/files (Context.getExternalFilesDir). It needs no permission, the
+     *  file manager shows it under Android/data, and nothing is written to the storage's root.
+     *  Null only when shared storage isn't mounted: the game then keeps its files in the app's
+     *  private files. Android deletes this folder when the app is uninstalled. */
     static String sharedFolder(Context context) {
-        boolean allowed = Build.VERSION.SDK_INT >= 30
-                ? Environment.isExternalStorageManager()
-                : context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        == PackageManager.PERMISSION_GRANTED;
-        String id = context.getPackageName();
-        String name = id.endsWith(".dev") ? "NokorDev"
-                : id.endsWith(".preview") ? "NokorPreview" : "Nokor";
-        return allowed
-                ? new File(Environment.getExternalStorageDirectory(), name).getPath()
-                : null;
+        File folder = context.getExternalFilesDir(null);
+        if (folder == null) {
+            return null;
+        }
+        if (!folder.isDirectory() && !folder.mkdirs()) {
+            return null;
+        }
+        return folder.getPath();
     }
 
     public void openDiagnostics() {

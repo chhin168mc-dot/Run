@@ -35,14 +35,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 
-APPLICATION_ID = "io.github.juanluci.nokor"
-LABEL = "Nokor"
+APPLICATION_ID = "vvc.nokorlauncher.mc"
+LABEL = "NokorLauncher"
 # --dev and --preview: an app of its own, installed beside the release (which a build signed with
 # another key cannot install over), with its own folder (NokorActivity.sharedFolder: NokorDev,
 # NokorPreview) and its own sign-in and game files. Preview is what nokor-client/nokor's
 # CI builds, signed with that repository's test key: the release key stays out of it.
 DEV_SUFFIX = ".dev"
-VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": (".preview", " Preview")}
+# Preview (the CI build) is NokorLauncher itself: vvc.nokorlauncher.mc, named NokorLauncher.
+VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": ("", "")}
 VERSION_NAME = "0.9.0"
 VERSION_CODE = 14
 MIN_SDK = 26  # AAudio (cpal)
