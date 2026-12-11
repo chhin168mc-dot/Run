@@ -51,6 +51,24 @@ pub fn local() -> bool {
 
 static LOADED: Mutex<Option<(Instant, Arc<Index>)>> = Mutex::new(None);
 
+/// Set when the registry's address answered 404 (it isn't published there) and no copy was
+/// kept: the Mods page then searches Modrinth instead of showing the error.
+static MISSING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the registry answered 404 on the last try and there was no kept copy to fall back on.
+pub fn registry_missing() -> bool {
+    MISSING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The message a 404 from the registry gives: what happened and how to fix it.
+pub fn missing_message() -> String {
+    format!(
+        "Nokor's mod registry isn't published at {} yet (404). Mods come from Modrinth until it is; \
+         set NOKOR_MOD_INDEX to your registry's index.json to use another one.",
+        location()
+    )
+}
+
 /// The index read last in this run, without asking the network: for what must not wait.
 pub fn known_index() -> Option<Arc<Index>> {
     LOADED
@@ -96,6 +114,8 @@ pub fn index() -> Result<Arc<Index>, String> {
         }
         Err(e) => {
             let kept = fs::read_to_string(&cache).map_err(|_| e.clone())?;
+            // A kept copy answers: the registry isn't missing for this run.
+            MISSING.store(false, std::sync::atomic::Ordering::Relaxed);
             match local() {
                 true => Index::parse_local(&kept),
                 false => Index::parse(&kept),
@@ -113,9 +133,14 @@ fn fetch_index() -> Result<(Index, String), String> {
     let at = location();
     let text = if at.starts_with("https://") {
         let response = download::agent(&at).get(&at).call().map_err(|e| match e {
+            ureq::Error::Status(404, _) => {
+                MISSING.store(true, std::sync::atomic::Ordering::Relaxed);
+                missing_message()
+            }
             ureq::Error::Status(code, _) => format!("The mod registry answered {code}."),
             ureq::Error::Transport(t) => format!("The mod registry can't be reached: {t}"),
         })?;
+        MISSING.store(false, std::sync::atomic::Ordering::Relaxed);
         let mut text = String::new();
         response
             .into_reader()

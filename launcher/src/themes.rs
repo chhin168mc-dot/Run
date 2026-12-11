@@ -135,13 +135,36 @@ pub const NORD: Theme = Theme {
     palette: Some((&NORD_DARK, &NORD_LIGHT)),
 };
 
+/// Angkor: dusk behind the temple towers, night indigo above the moat and a saffron horizon,
+/// with Khmer gold as the accent. The launcher's default look (see [`effective`]).
+pub const ANGKOR: Theme = Theme {
+    id: "angkor",
+    name: "Angkor",
+    sky: [0x0f1838, 0x23306a, 0x4f4488, 0xa8628a, 0xeb9b5a, 0xffd48a],
+    accent: ThemeAccent::Colour(0xd99a2b),
+    palette: None,
+};
+
 /// The launcher themes past Nokor's own sky.
-pub const THEMES: [Theme; 2] = [FIRST_LIGHT, NORD];
+pub const THEMES: [Theme; 3] = [ANGKOR, FIRST_LIGHT, NORD];
+
+/// `Settings::theme` when the player picked Nokor's own violet sky on purpose: unset is
+/// [`ANGKOR`] now.
+pub const NOKOR: &str = "nokor";
 
 /// The theme named `id` (`Settings::theme`); None for Nokor's own sky or a name this launcher
 /// doesn't know.
 pub fn theme(id: Option<&str>) -> Option<&'static Theme> {
     THEMES.iter().find(|t| Some(t.id) == id)
+}
+
+/// The theme and accent the launcher wears: the ones Settings name, or [`ANGKOR`] with its gold
+/// when no theme was picked and the accent is still the default violet.
+pub fn effective(id: Option<&str>, accent: Accent) -> (Option<&'static Theme>, Accent) {
+    match id {
+        None if accent == Accent::VIOLET => (Some(&ANGKOR), ANGKOR.accent.accent()),
+        _ => (theme(id), accent),
+    }
 }
 
 /// The glass look's colour for each of [`Accent::ALL`]: the mockup's swatches.

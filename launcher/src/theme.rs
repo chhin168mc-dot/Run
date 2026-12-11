@@ -111,8 +111,9 @@ pub fn pinned_dark(choice: Appearance) -> Option<bool> {
 /// The look Settings ask for: the appearance, accent and launcher theme, at the player's Glass
 /// and Blur.
 pub fn from_settings(settings: &Settings, system: WindowAppearance) -> Theme {
-    let mut theme = Theme::for_appearance(settings.appearance, settings.accent, system);
-    if let Some(picked) = themes::theme(settings.theme.as_deref()) {
+    let (picked, accent) = themes::effective(settings.theme.as_deref(), settings.accent);
+    let mut theme = Theme::for_appearance(settings.appearance, accent, system);
+    if let Some(picked) = picked {
         theme = theme.with_launcher_theme(picked);
     }
     theme.with_glass(settings.glass_tint(), settings.glass_blur())
@@ -272,6 +273,19 @@ mod tests {
         assert_eq!(theme.night.page, 0x2e3440);
         assert_eq!(theme.night.accent, 0x88c0d0);
         assert_eq!(theme.accent_choice.rgb(), 0x88c0d0);
+    }
+
+    /// Untouched settings wear Angkor's gold glass; Nokor picked on purpose keeps the violet.
+    #[test]
+    fn angkor_is_the_default_look() {
+        let fresh = from_settings(&Settings::default(), WindowAppearance::Dark);
+        assert_eq!(fresh.look.accent, 0xd99a2b);
+        let nokor = Settings {
+            theme: Some("nokor".into()),
+            ..Settings::default()
+        };
+        let violet = from_settings(&nokor, WindowAppearance::Dark);
+        assert_eq!(violet.look.accent, Accent::VIOLET.rgb());
     }
 
     /// `top` at `alpha` over `under`, as the GPU blends them.

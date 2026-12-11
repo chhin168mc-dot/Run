@@ -53,8 +53,14 @@ impl Launcher {
     /// Picking one brings its accent too; the accent row can change it after.
     pub(super) fn launcher_theme_row(&mut self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
-        let current = themes::theme(self.settings.theme.as_deref()).map(|th| th.id);
-        let mut options: Vec<(Option<&'static str>, &'static str)> = vec![(None, "Nokor")];
+        // Unset wears Angkor (`themes::effective`); "nokor" is Nokor's own sky picked on purpose.
+        let current = match self.settings.theme.as_deref() {
+            None => themes::effective(None, self.settings.accent).0.map(|th| th.id),
+            Some(id) => Some(themes::theme(Some(id)).map_or(themes::NOKOR, |th| th.id)),
+        }
+        .or(Some(themes::NOKOR));
+        let mut options: Vec<(Option<&'static str>, &'static str)> =
+            vec![(Some(themes::NOKOR), "Nokor")];
         options.extend(themes::THEMES.iter().map(|th| (Some(th.id), th.name)));
         let this = cx.entity().downgrade();
         let picker = segments("launcher-theme", &options, current, &t, move |id, _, cx| {

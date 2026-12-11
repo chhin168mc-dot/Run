@@ -375,6 +375,7 @@ impl Launcher {
     pub(super) fn mods_tick(&mut self) -> bool {
         let mut changed = false;
         let mut to_check = Vec::new();
+        let mut fallback = false;
         let mut loaded = Vec::new();
         let mut done = false;
         while let Ok(event) = self.mods.rx.try_recv() {
@@ -406,7 +407,18 @@ impl Launcher {
                                 m.more = false;
                                 m.results_list.reset();
                             }
-                            m.error = Some(e);
+                            // The registry isn't published (404): tabs that also search Modrinth
+                            // switch to it instead of stopping on the error.
+                            if m.source == SourceId::Nokor
+                                && switches(m.kind)
+                                && nokor::registry_missing()
+                            {
+                                m.source = SourceId::Modrinth;
+                                m.error = None;
+                                fallback = true;
+                            } else {
+                                m.error = Some(e);
+                            }
                         }
                     }
                 }
@@ -482,6 +494,9 @@ impl Launcher {
             }
         }
         self.mods_check(to_check);
+        if fallback {
+            self.mods_search(0);
+        }
         if done {
             // A data pack put into a world shows in its list on Home.
             self.world_packs.reread();
@@ -1851,6 +1866,8 @@ pub(super) fn auto_update(targets: &[AutoTarget], enabled: bool) -> Vec<String> 
 /// the rest.
 fn source_for(kind: PackKind) -> SourceId {
     match kind {
+        // Modrinth while the registry answers 404, so the tab opens on mods that exist.
+        PackKind::Mod if nokor::registry_missing() => SourceId::Modrinth,
         PackKind::Mod | PackKind::Shader => SourceId::Nokor,
         PackKind::ResourcePack | PackKind::Modpack | PackKind::DataPack => SourceId::Modrinth,
     }

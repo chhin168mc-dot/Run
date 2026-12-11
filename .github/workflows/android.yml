@@ -164,13 +164,30 @@ jobs:
           path: target/android/lib*-symbols.so
           if-no-files-found: ignore
           retention-days: 90
-      # With the cargo-nokor-mod and the Rust build_apk.py built the wasm std with (build_apk.py `wasm_std`).
+      # build_apk.py no longer builds cargo-nokor-mod, so the probe step builds it for the host first
+      # (target/debug/cargo-nokor-mod), with the wasm32 target its `build --wasm` needs. The probe is
+      # optional: a failure here doesn't fail the APK job, whose APK is already uploaded.
+      - name: Build cargo-nokor-mod for the wasm probe
+        id: probe_tool
+        if: inputs.wasm_probe && matrix.abi == 'arm64-v8a'
+        continue-on-error: true
+        env:
+          RUSTFLAGS: ''
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build -p cargo-nokor-mod
       - name: Build the wasm probe mod
-        if: inputs.wasm_probe && matrix.abi == 'arm64-v8a'
+        id: probe
+        if: inputs.wasm_probe && matrix.abi == 'arm64-v8a' && steps.probe_tool.outcome == 'success'
+        continue-on-error: true
         working-directory: packaging/android/wasm-probe
-        run: ../../../target/debug/cargo-nokor-mod nokor-mod build --wasm
+        env:
+          RUSTFLAGS: ''
+        run: |
+          test -x ../../../target/debug/cargo-nokor-mod || { echo "cargo-nokor-mod wasn't built"; exit 1; }
+          ../../../target/debug/cargo-nokor-mod nokor-mod build --wasm
       - uses: actions/upload-artifact@v4
-        if: inputs.wasm_probe && matrix.abi == 'arm64-v8a'
+        if: inputs.wasm_probe && matrix.abi == 'arm64-v8a' && steps.probe.outcome == 'success'
         with:
           name: nokor-wasm-probe
           path: packaging/android/wasm-probe/target/nokor-mod/*.hmod
