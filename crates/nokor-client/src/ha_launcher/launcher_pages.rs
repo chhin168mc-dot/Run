@@ -423,6 +423,18 @@ pub(super) enum Action {
     FmCloseModal,
 }
 
+/// A small rounded info pill at `(x, y)`; returns its width, or 0.0 when it would pass `limit`.
+fn info_chip(ui: &mut Ui, x: f32, y: f32, label: &str, limit: f32) -> f32 {
+    let w = ui.measure(Face::Medium, 12.5, label) + 24.0;
+    if x + w > limit {
+        return 0.0;
+    }
+    ui.rounded(x, y, w, 28.0, 14.0, my3_surface_high());
+    ui.border(x, y, w, 28.0, 14.0, my3_border());
+    ui.text(Face::Medium, 12.5, x + 12.0, y + 5.0, my3_text(), label);
+    w
+}
+
 pub(super) fn button(
     ui: &mut Ui,
     targets: &mut Vec<([f32; 4], Action)>,
@@ -1148,7 +1160,16 @@ impl Launcher {
         ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
-        ui.nokor_logo(18.0, 12.0, 28.0);
+        ui.rounded(14.0, 9.0, 36.0, 36.0, 12.0, my3_accent_soft());
+        ui.border(
+            14.0,
+            9.0,
+            36.0,
+            36.0,
+            12.0,
+            color::with_alpha(my3_accent(), 0.35),
+        );
+        ui.nokor_logo(18.0, 13.0, 28.0);
         let account_name = self
             .login
             .profile
@@ -1186,13 +1207,13 @@ impl Launcher {
         );
         self.targets.push((eq_btn_rect, Action::OpenControlEditor));
 
-        let brand_w = (eq_btn_rect[0] - 66.0).max(70.0);
-        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "Nokor");
+        let brand_w = (eq_btn_rect[0] - 70.0).max(70.0);
+        ui.text(Face::SemiBold, 16.0, 58.0, 10.0, my3_text(), "NokorLauncher");
         let fitted_version = ui.fit_text(Face::Regular, 11.0, &self.app_version, brand_w);
         ui.text(
             Face::Regular,
             11.0,
-            54.0,
+            58.0,
             30.0,
             my3_muted(),
             &fitted_version,
@@ -1272,6 +1293,15 @@ impl Launcher {
             nav_h,
             nav_h * 0.5,
             my3_nav_active(),
+        );
+
+        ui.rounded(
+            2.0,
+            self.anim.nav_pill_y + nav_h * 0.27,
+            3.5,
+            nav_h * 0.46,
+            1.75,
+            my3_accent(),
         );
 
         for (i, page) in Page::ALL.iter().enumerate() {
@@ -1438,11 +1468,62 @@ impl Launcher {
                 ui.rounded(content_x, card_y, content_w, card_h, 20.0, my3_surface());
                 ui.border(content_x, card_y, content_w, card_h, 20.0, my3_border());
 
+                // Decorative play mark, right of the text when there is room.
+                if !compact {
+                    let d = (card_h - 70.0).clamp(90.0, 150.0);
+                    let cx = content_x + content_w - d - 30.0;
+                    let cy = card_y + (card_h - d) * 0.5;
+                    ui.rounded(cx, cy, d, d, d * 0.5, color::with_alpha(my3_accent(), 0.08));
+                    let d2 = d * 0.68;
+                    ui.rounded(
+                        cx + (d - d2) * 0.5,
+                        cy + (d - d2) * 0.5,
+                        d2,
+                        d2,
+                        d2 * 0.5,
+                        color::with_alpha(my3_accent(), 0.14),
+                    );
+                    ui.icon(
+                        Icon::Play,
+                        cx + d * 0.5 - 20.0,
+                        cy + d * 0.5 - 20.0,
+                        40.0,
+                        my3_accent(),
+                    );
+                }
+
+                // Status chip.
+                let status_color = if installed {
+                    color::hex(0x59D98E, 255)
+                } else {
+                    my3_accent()
+                };
+                let status = if installed { "Ready" } else { "Setup needed" };
+                let status_w = ui.measure(Face::Medium, 12.0, status) + 34.0;
+                let chip_x = content_x + 22.0;
+                ui.rounded(
+                    chip_x,
+                    card_y + 18.0,
+                    status_w,
+                    24.0,
+                    12.0,
+                    color::with_alpha(status_color, 0.16),
+                );
+                ui.rounded(chip_x + 11.0, card_y + 26.0, 8.0, 8.0, 4.0, status_color);
+                ui.text(
+                    Face::Medium,
+                    12.0,
+                    chip_x + 25.0,
+                    card_y + 21.0,
+                    status_color,
+                    status,
+                );
+
                 ui.text(
                     Face::SemiBold,
-                    23.0,
+                    24.0,
                     content_x + 22.0,
-                    card_y + 18.0,
+                    card_y + 54.0,
                     my3_text(),
                     if installed {
                         "Ready to play"
@@ -1456,17 +1537,33 @@ impl Launcher {
                     Face::Regular,
                     14.0,
                     content_x + 22.0,
-                    card_y + 52.0,
+                    card_y + 90.0,
                     my3_muted(),
-                    &format!(
-                        "Minecraft 26.3 • Profile {} • {}",
-                        self.catalog.config.profile + 1,
-                        self.catalog.config.renderer.label()
-                    ),
+                    if installed {
+                        "Everything is set. Jump into your world."
+                    } else {
+                        "Set up the game files once, then play."
+                    },
                 );
 
+                // Info chips: version, profile, renderer.
+                let chip_limit = content_x + content_w - 22.0;
+                let mut chip_cursor = content_x + 22.0;
+                let chips = [
+                    "Minecraft 26.3".to_owned(),
+                    format!("Profile {}", self.catalog.config.profile + 1),
+                    self.catalog.config.renderer.label().to_owned(),
+                ];
+                for label in &chips {
+                    let adv = info_chip(&mut ui, chip_cursor, card_y + 130.0, label, chip_limit);
+                    if adv <= 0.0 {
+                        break;
+                    }
+                    chip_cursor += adv + 8.0;
+                }
+
                 let btn_y = (h - 92.0).max(card_y + card_h + 12.0);
-                let play_w = content_w.min(256.0);
+                let play_w = content_w.min(272.0);
                 let is_launching = self.launching;
                 if is_launching {
                     let radius = 19.0;
@@ -1491,20 +1588,24 @@ impl Launcher {
                         },
                     );
                 } else {
-                    button(
-                        &mut ui,
-                        &mut self.targets,
-                        [content_x, btn_y, play_w, 46.0],
-                        if self.error.is_some() {
-                            "Try again"
-                        } else if installed {
-                            "Play Minecraft 26.3"
-                        } else {
-                            "Set up Nokor"
-                        },
-                        Action::Play,
-                        true,
+                    let play_label = if self.error.is_some() {
+                        "Try again"
+                    } else if installed {
+                        "Play Minecraft 26.3"
+                    } else {
+                        "Set up Nokor"
+                    };
+                    ui.rounded(content_x, btn_y, play_w, 46.0, 23.0, my3_accent());
+                    ui.icon(Icon::Play, content_x + 18.0, btn_y + 11.0, 24.0, my3_on_accent());
+                    ui.centered_fit(
+                        Face::SemiBold,
+                        15.0,
+                        [content_x + 44.0, btn_y + 10.0, play_w - 62.0, 26.0],
+                        my3_on_accent(),
+                        play_label,
                     );
+                    self.targets
+                        .push(([content_x, btn_y, play_w, 46.0], Action::Play));
                 }
                 if content_w > 390.0 && !is_launching {
                     button(

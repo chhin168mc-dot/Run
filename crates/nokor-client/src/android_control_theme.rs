@@ -237,10 +237,11 @@ fn seg_dist(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
 fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
     match icon {
         Icon::NokorLogo => {
-            let left_bar = seg_dist(u, v, 0.22, 0.16, 0.22, 0.84) <= 0.095;
-            let right_bar = seg_dist(u, v, 0.78, 0.16, 0.78, 0.84) <= 0.095;
-            let bridge = seg_dist(u, v, 0.22, 0.56, 0.78, 0.42) <= 0.088;
-            left_bar || right_bar || bridge
+            // The Nokor `N`: two rounded stems joined by a diagonal.
+            let left_bar = seg_dist(u, v, 0.26, 0.20, 0.26, 0.80) <= 0.090;
+            let right_bar = seg_dist(u, v, 0.74, 0.20, 0.74, 0.80) <= 0.090;
+            let diagonal = seg_dist(u, v, 0.26, 0.20, 0.74, 0.80) <= 0.090;
+            left_bar || right_bar || diagonal
         }
         Icon::ChevronDown => {
             seg_dist(u, v, 0.24, 0.38, 0.50, 0.64) <= 0.075
@@ -1068,7 +1069,7 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// Draw the stylized two-tone Nokor `H` mark at `(x, y)` in `size x size` dp.
+    /// Draw the stylized two-tone Nokor `N` mark at `(x, y)` in `size x size` dp.
     pub fn nokor_logo(&mut self, x: f32, y: f32, size: f32) {
         let theme = active_theme();
         let primary = theme.accent;

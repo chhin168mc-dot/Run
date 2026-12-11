@@ -44,8 +44,8 @@ LABEL = "NokorLauncher"
 DEV_SUFFIX = ".dev"
 # Preview (the CI build) is NokorLauncher itself: vvc.nokorlauncher.mc, named NokorLauncher.
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": ("", "")}
-VERSION_NAME = "0.9.0"
-VERSION_CODE = 14
+VERSION_NAME = "NokorUItra_6"
+VERSION_CODE = 15
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
 PLATFORM = 36
@@ -352,7 +352,7 @@ def version_name(variant):
     its variant and commit after it. Compile asks the native-mod build service for the game of this
     version, and the service has the released versions' code only: a test build numbered as the
     release got that release's game in place of its own (NativeMods.chosen loaded it)."""
-    if not variant:
+    if variant in (None, "preview"):  # NokorLauncher's own build: its version is just VERSION_NAME
         return VERSION_NAME
     try:
         commit = subprocess.check_output(
