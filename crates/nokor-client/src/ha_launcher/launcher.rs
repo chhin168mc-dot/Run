@@ -419,9 +419,11 @@ impl Launcher {
                     | crate::ha_launcher::catalog::OnboardingState::Pending
             )
         {
+            // No question: "Set up Nokor" goes straight to the download in the game's setup; when
+            // it is done the launcher comes back and Play starts the game.
             self.focus = None;
-            self.setup_destination_open = true;
-            return Ok(());
+            self.catalog.config.open_directly = false;
+            self.catalog.config.onboarding = crate::ha_launcher::catalog::OnboardingState::Chosen;
         }
         crate::ha_launcher::diagnostics::heartbeat(
             "play_requested",

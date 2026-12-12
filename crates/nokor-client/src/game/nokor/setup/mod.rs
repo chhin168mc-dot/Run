@@ -134,6 +134,8 @@ pub(super) struct Setup {
     cancelled: bool,
     offline_saved: bool,
     held: std::collections::HashSet<winit::keyboard::KeyCode>,
+    /// The download was started by itself (the launcher's name, no questions): only once.
+    auto_started: bool,
     /// Prepared once already: what it made did not load either (the failure says why), so it is
     /// not prepared again unasked.
     prepared: bool,
@@ -536,10 +538,7 @@ fn buttons(step: &Step) -> Vec<(String, Action)> {
             (tr("back"), Action::AccountBack),
             (tr("setup.offline_title"), Action::Offline),
         ],
-        step if waiting(step) => vec![
-            literal("Go fishing", Action::Fish),
-            literal("Settings", Action::Settings),
-        ],
+        step if waiting(step) => vec![literal("Settings", Action::Settings)],
         _ => Vec::new(),
     }
 }
@@ -643,6 +642,14 @@ impl Loading {
             preparer::clear();
             // The game opens its sound output with the sounds just prepared.
             self.audio = None;
+            // Downloaded and prepared: back to the launcher, where Play starts the game.
+            #[cfg(target_os = "android")]
+            if self.setup.onboarding.is_none() {
+                crate::ha_launcher::back_to_launcher();
+                preparer::drop_downloads(&self.vanilla_root);
+                self.setup.starting = true;
+                return;
+            }
             match self.retry() {
                 Ok(()) => self.setup.starting = true,
                 Err(e) => self.failure = Some(e.to_string()),
@@ -660,6 +667,28 @@ impl Loading {
                 if !self.setup.cancelled && self.setup.form.is_none() =>
             {
                 accounts::download_files()
+            }
+            // "Set up Nokor" in the launcher goes straight to the download: no sign-in question,
+            // the launcher's player name plays offline (signing in stays in Settings).
+            #[cfg(target_os = "android")]
+            (Files::Missing, State::OfflineProfile(_))
+                if !self.setup.auto_started
+                    && !self.setup.cancelled
+                    && self.setup.form.is_none() =>
+            {
+                self.setup.auto_started = true;
+                accounts::download_files()
+            }
+            #[cfg(target_os = "android")]
+            (Files::Missing, State::Offline)
+                if self.setup.resumed
+                    && !self.setup.auto_started
+                    && !self.setup.cancelled
+                    && self.setup.form.is_none() =>
+            {
+                self.setup.auto_started = true;
+                self.setup.offline_saved = true;
+                accounts::add_offline(onboarding::launcher_player_name());
             }
             _ => {}
         }

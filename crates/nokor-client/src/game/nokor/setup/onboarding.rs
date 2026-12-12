@@ -48,19 +48,35 @@ impl Setup {
     }
 }
 
+/// The launcher's player name, or "Player" when it is not a valid offline name.
+pub(super) fn launcher_player_name() -> String {
+    let config = Config::load(&backend::data_dir());
+    let name = config.name.trim();
+    if nokor_account::valid_offline_name(name) {
+        name.to_owned()
+    } else {
+        "Player".to_owned()
+    }
+}
+
 impl Loading {
+    /// The game files are ready: back to the launcher, where Play starts the game. The old
+    /// "Game or Launcher" question is not asked; only a failure to save the choice shows it.
     pub(in crate::game) fn show_onboarding(&mut self) -> bool {
-        let Some(onboarding) = &mut self.setup.onboarding else {
+        if self.setup.onboarding.is_none() {
             return false;
-        };
-        if !onboarding.visible {
+        }
+        log::info!("Nokor: first-run setup finished, back to the launcher");
+        self.finish_onboarding(false);
+        if let Some(onboarding) = &mut self.setup.onboarding
+            && !onboarding.visible
+        {
             onboarding.visible = true;
-            log::info!("Nokor: showing first-run preferences");
             self.setup.buttons.set([None; 5]);
             self.setup.pond.set(None);
-            if let Some(window) = &self.window {
-                window.request_redraw();
-            }
+        }
+        if let Some(window) = &self.window {
+            window.request_redraw();
         }
         true
     }

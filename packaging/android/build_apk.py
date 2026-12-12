@@ -46,6 +46,14 @@ DEV_SUFFIX = ".dev"
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": ("", "")}
 VERSION_NAME = "NokorUItra_6"
 VERSION_CODE = 15
+
+
+def version_code():
+    """Always higher than the build before it (CI's run number is added), as an update over the
+    installed app needs."""
+    return VERSION_CODE + int(os.environ.get("GITHUB_RUN_NUMBER") or 0)
+
+
 MIN_SDK = 26  # AAudio (cpal)
 TARGET_SDK = 35
 PLATFORM = 36
@@ -411,7 +419,7 @@ def link_resources(aapt2, android_jar, out, assets, variant, abi=ABI):
         "--java", out / "generated", "--custom-package", "io.github.juanluci.nokor",
         "-I", android_jar,
         "--min-sdk-version", MIN_SDK, "--target-sdk-version", TARGET_SDK,
-        "--version-code", VERSION_CODE, "--version-name", version_name(variant),
+        "--version-code", version_code(), "--version-name", version_name(variant),
         *debug,
         "-A", assets,
         *sorted(compiled.glob("*.flat")),
@@ -435,6 +443,12 @@ def sign(build_tools, aligned, apk, out):
     if not keystore:
         keystore = out / "debug.keystore"
         env["NOKOR_ANDROID_STORE_PASSWORD"] = env["NOKOR_ANDROID_KEY_PASSWORD"] = "android"
+        # One key for every build and every ABI (packaging/android/nokor-debug.keystore, alias
+        # nokor-debug, password android), so a new APK installs over the old one and the app's data
+        # stays. The repository's NOKOR_DEBUG_KEYSTORE_BASE64 secret, when set, is unpacked first.
+        shared = ROOT / "packaging" / "android" / "nokor-debug.keystore"
+        if not keystore.exists() and shared.is_file():
+            shutil.copyfile(shared, keystore)
         if not keystore.exists():
             run(
                 "keytool", "-genkeypair", "-keystore", keystore, "-storepass", "android",

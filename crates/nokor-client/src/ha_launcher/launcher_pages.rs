@@ -19,6 +19,11 @@ thread_local! {
     static SLIDER_TRACK_TARGETS: std::cell::RefCell<Vec<([f32; 4], Action, f32, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// The header's NokorLauncher wordmark: raw RGBA, `WORDMARK_W x WORDMARK_H`.
+const WORDMARK_W: u32 = 440;
+const WORDMARK_H: u32 = 200;
+static WORDMARK_RGBA: &[u8] = include_bytes!("nokor_launcher_wordmark.rgba");
+
 /// Centralized dynamic theme accessors backed by `crate::ha_launcher::client::ui_theme::active_theme()`.
 #[inline]
 fn my3_bg() -> u32 {
@@ -1160,16 +1165,17 @@ impl Launcher {
         ui.draw_theme_background(0.0, 0.0, w, h, &active_th);
 
         // ---- Top Header Bar (brand lockup ... account pill) ----
-        ui.rounded(14.0, 9.0, 36.0, 36.0, 12.0, my3_accent_soft());
-        ui.border(
+        // The NokorLauncher wordmark (nokor_launcher_wordmark.rgba, 440x200, from NokorLauncher.jpg).
+        let _ = ui.image(
+            "nokor-launcher-wordmark",
+            WORDMARK_W,
+            WORDMARK_H,
+            WORDMARK_RGBA,
             14.0,
-            9.0,
-            36.0,
-            36.0,
-            12.0,
-            color::with_alpha(my3_accent(), 0.35),
+            7.0,
+            92.0,
+            42.0,
         );
-        ui.nokor_logo(18.0, 13.0, 28.0);
         let account_name = self
             .login
             .profile
@@ -1207,14 +1213,13 @@ impl Launcher {
         );
         self.targets.push((eq_btn_rect, Action::OpenControlEditor));
 
-        let brand_w = (eq_btn_rect[0] - 70.0).max(70.0);
-        ui.text(Face::SemiBold, 16.0, 58.0, 10.0, my3_text(), "NokorLauncher");
-        let fitted_version = ui.fit_text(Face::Regular, 11.0, &self.app_version, brand_w);
+        let brand_w = (eq_btn_rect[0] - 126.0).max(60.0);
+        let fitted_version = ui.fit_text(Face::Medium, 12.0, &self.app_version, brand_w);
         ui.text(
-            Face::Regular,
-            11.0,
-            58.0,
-            30.0,
+            Face::Medium,
+            12.0,
+            116.0,
+            18.0,
             my3_muted(),
             &fitted_version,
         );
