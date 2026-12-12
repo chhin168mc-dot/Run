@@ -12,6 +12,9 @@
 //! (the launcher's logical pixels) and give every interactive widget a stable
 //! `id`. Clicks run the same layout with [`Ui::dry`] and read [`Ui::hit`]: one
 //! function draws and hit-tests, so they never disagree.
+/// NokorLauncher.jpg as a 256x256 rounded RGBA picture: the intro's logo.
+static NOKOR_LAUNCHER_LOGO: &[u8] = include_bytes!("nokor_launcher_logo.rgba");
+
 use crate::hud::{HudAtlas, HudBatch, Rect};
 use ab_glyph::{Font as _, FontRef, PxScale, ScaleFont as _};
 use std::{cell::RefCell, collections::HashMap, path::Path};
@@ -1866,30 +1869,25 @@ impl<'a> Ui<'a> {
         let cx = w * 0.5;
         let cy = (h * 0.37).clamp(110.0, h - 150.0);
         let mark_size = (h * 0.19).clamp(64.0, 88.0);
-        self.draw_animated_nokor_mark(cx, cy, mark_size, elapsed, dissolve);
+        // The NokorLauncher logo (NokorLauncher.jpg), where the `N` mark was; LauncherActivity.java's
+        // restart screen draws the same picture so the two screens match.
+        let logo = mark_size * 2.2;
+        let _ = self.image(
+            "nokor-launcher-logo",
+            256,
+            256,
+            NOKOR_LAUNCHER_LOGO,
+            cx - logo * 0.5,
+            cy - logo * 0.5,
+            logo,
+            logo,
+        );
 
         let title_t =
             motion::ease_out_cubic(((elapsed - 0.18).max(0.0) / 0.42).clamp(0.0, 1.0)) * dissolve;
         if title_t > 0.02 {
             let slide = (1.0 - title_t) * 8.0;
-            let title_y = cy + mark_size * 0.68 + slide;
-            self.text_centered(
-                Face::SemiBold,
-                24.0,
-                cx,
-                title_y,
-                color::with_alpha(theme.text_primary, title_t),
-                "NOKOR",
-            );
-            let sub_y = title_y + 32.0;
-            self.text_centered(
-                Face::Medium,
-                11.5,
-                cx,
-                sub_y,
-                color::with_alpha(theme.text_muted, title_t * 0.9),
-                "RUST EDITION  •  ANDROID LAUNCHER",
-            );
+            let sub_y = cy + logo * 0.5 + slide;
 
             // Real initialization progress indicator
             let bar_w = (w * 0.34).clamp(180.0, 260.0);

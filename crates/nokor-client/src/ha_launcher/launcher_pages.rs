@@ -428,6 +428,54 @@ pub(super) enum Action {
     FmCloseModal,
 }
 
+/// Where "Set up Nokor" is: the step (0 Check, 1 Download, 2 Java, 3 Prepare, 4 Ready), how far
+/// in all, the download's MiB so far and in all, and the line under the bar.
+fn setup_state() -> (usize, f32, f64, f64, String) {
+    use crate::accounts::{self, Files};
+    use crate::preparer::{self, Stage};
+    const MIB: f64 = 1_048_576.0;
+    match preparer::stage() {
+        Stage::Java(done, total, _) => {
+            let part = if total > 0 {
+                (done as f32 / total as f32).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (
+                2,
+                0.76 + 0.07 * part,
+                done as f64 / MIB,
+                total as f64 / MIB,
+                "Downloading Java".into(),
+            )
+        }
+        Stage::Unpacking => (2, 0.85, 0.0, 0.0, "Unpacking Java".into()),
+        Stage::Preparing(line) => (3, 0.92, 0.0, 0.0, format!("Preparing the game: {line}")),
+        Stage::Done => (4, 1.0, 0.0, 0.0, "Ready".into()),
+        Stage::Idle | Stage::Failed(_) => match accounts::files() {
+            Files::Downloading(p) => {
+                let part = if p.bytes_total > 0 {
+                    (p.bytes as f32 / p.bytes_total as f32).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                (
+                    1,
+                    0.05 + 0.70 * part,
+                    p.bytes as f64 / MIB,
+                    p.bytes_total as f64 / MIB,
+                    format!(
+                        "Downloading the game files ({} of {})",
+                        p.files, p.files_total
+                    ),
+                )
+            }
+            Files::Ready => (3, 0.8, 0.0, 0.0, "Getting ready…".into()),
+            _ => (0, 0.03, 0.0, 0.0, "Checking the game files…".into()),
+        },
+    }
+}
+
 /// A small rounded info pill at `(x, y)`; returns its width, or 0.0 when it would pass `limit`.
 fn info_chip(ui: &mut Ui, x: f32, y: f32, label: &str, limit: f32) -> f32 {
     let w = ui.measure(Face::Medium, 12.5, label) + 24.0;
@@ -1404,7 +1452,44 @@ impl Launcher {
                 .install
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if installing {
+            if self.setup_active {
+                let (current, fraction, done_mib, total_mib, stage_text) = setup_state();
+                self.anim.progress_smooth += (fraction - self.anim.progress_smooth) * 0.25;
+                let smooth = self.anim.progress_smooth.clamp(0.02, 1.0);
+                self.install_transfer.observe(done_mib, self.setup_paused);
+                let sub_left = format!(
+                    "Minecraft 26.3 • Profile {}",
+                    self.catalog.config.profile + 1
+                );
+                let sub_right = if total_mib > 0.0 {
+                    format!(
+                        "{done_mib:.1} / {total_mib:.1} MiB ({:.0}%)",
+                        fraction * 100.0
+                    )
+                } else {
+                    format!("{:.0}%", fraction * 100.0)
+                };
+                draw_my3_progress_view(
+                    &mut ui,
+                    &mut self.targets,
+                    content_x,
+                    content_w,
+                    h,
+                    "Setting up Nokor",
+                    &sub_left,
+                    &sub_right,
+                    &self.install_transfer.speed_label(),
+                    &self.install_transfer.eta_label(done_mib, total_mib),
+                    current,
+                    &["Check", "Download", "Java", "Prepare", "Ready"],
+                    smooth,
+                    self.anim.shimmer_phase,
+                    &stage_text,
+                    self.setup_paused,
+                    Action::PauseInstall,
+                    Action::CancelInstall,
+                );
+            } else if installing {
                 let current = InstallStage::ALL
                     .iter()
                     .position(|s| *s == progress.stage)
@@ -5587,6 +5672,19 @@ impl Launcher {
             audio.play_button_click();
         }
         match action {
+            Some(Action::PauseInstall) if self.setup_active => {
+                // Stops the download (what it fetched stays); resuming fetches the rest.
+                self.setup_paused = !self.setup_paused;
+                if self.setup_paused {
+                    crate::accounts::cancel_download();
+                }
+            }
+            Some(Action::CancelInstall) if self.setup_active => {
+                crate::accounts::cancel_download();
+                self.setup_active = false;
+                self.setup_paused = false;
+                self.catalog.status = "Setup cancelled.".into();
+            }
             Some(Action::PauseInstall) => {
                 let next = !self.install_paused.load(Ordering::Relaxed);
                 self.install_paused.store(next, Ordering::Relaxed);

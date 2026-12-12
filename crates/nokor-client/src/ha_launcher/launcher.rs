@@ -59,6 +59,12 @@ pub(super) struct Launcher {
     chooser: Option<chooser::Chooser>,
     exit_confirmation: bool,
     setup_destination_open: bool,
+    /// "Set up Nokor" is fetching and preparing the game's files, here in the launcher.
+    pub(super) setup_active: bool,
+    /// The setup was paused (the download stops; what it fetched stays).
+    pub(super) setup_paused: bool,
+    /// The preparing was started by this setup (so an old failure is not taken for its own).
+    setup_preparing: bool,
     login: login::Login,
     wardrobe: wardrobe::Wardrobe,
     pub(super) launching: bool,
@@ -209,6 +215,9 @@ impl Launcher {
             chooser: None,
             exit_confirmation: false,
             setup_destination_open: false,
+            setup_active: false,
+            setup_paused: false,
+            setup_preparing: false,
             login: login::Login::new(),
             launching: false,
             launch_pending_tick: false,
@@ -407,23 +416,18 @@ impl Launcher {
             || self.setup_destination_open
             || self.chooser.is_some()
             || self.worker.is_some()
+            || self.setup_active
             || self.launching
             || self.login.pending()
         {
             return Ok(());
         }
-        if !crate::ha_launcher::client::official_install::ready(&self.home)
-            && matches!(
-                self.catalog.config.onboarding,
-                crate::ha_launcher::catalog::OnboardingState::Unseen
-                    | crate::ha_launcher::catalog::OnboardingState::Pending
-            )
-        {
-            // No question: "Set up Nokor" goes straight to the download in the game's setup; when
-            // it is done the launcher comes back and Play starts the game.
+        if !crate::ha_launcher::client::official_install::ready(&self.home) {
+            // "Set up Nokor" fetches and prepares the game's files here, in the launcher, with
+            // its progress on the Play page; Play then starts the game.
             self.focus = None;
-            self.catalog.config.open_directly = false;
-            self.catalog.config.onboarding = crate::ha_launcher::catalog::OnboardingState::Chosen;
+            self.start_setup();
+            return Ok(());
         }
         crate::ha_launcher::diagnostics::heartbeat(
             "play_requested",
@@ -694,7 +698,9 @@ impl ApplicationHandler for Launcher {
         if let Some(window) = &self.window {
             window.request_redraw();
         }
+        self.poll_setup();
         let frame_ms = if self.worker.is_some()
+            || self.setup_active
             || self.launching
             || self.catalog.busy()
             || self.drag.is_some()
@@ -723,6 +729,69 @@ impl ApplicationHandler for Launcher {
 }
 
 impl Launcher {
+    /// "Set up Nokor": fetch Mojang's files and prepare them, a step at a time in `poll_setup`.
+    fn start_setup(&mut self) {
+        use crate::accounts::{self, Files};
+        self.error = None;
+        self.setup_active = true;
+        self.setup_paused = false;
+        self.setup_preparing = false;
+        self.catalog.status.clear();
+        if matches!(accounts::files(), Files::Failed(_)) {
+            accounts::download_files();
+        }
+        if let Some(window) = &self.window {
+            window.request_redraw();
+        }
+    }
+
+    /// Every frame of the setup: the download, then the Java runtime and the preparing, until the
+    /// game's files are in place.
+    fn poll_setup(&mut self) {
+        use crate::accounts::{self, Files};
+        use crate::preparer::{self, Stage};
+        if !self.setup_active || self.setup_paused {
+            return;
+        }
+        let resources = crate::logging::private_home().join("resources");
+        match preparer::stage() {
+            Stage::Done => {
+                preparer::clear();
+                preparer::drop_downloads(&resources);
+                self.setup_active = false;
+                self.setup_preparing = false;
+                // The game starts straight into its menus: no first-run question remains.
+                self.catalog.config.open_directly = false;
+                self.catalog.config.onboarding = crate::ha_launcher::catalog::OnboardingState::Complete;
+                if let Err(error) = self.catalog.config.save(&self.home) {
+                    self.fail(error);
+                }
+                self.catalog.status = "Nokor is ready. Press Play.".into();
+                return;
+            }
+            Stage::Failed(error) if self.setup_preparing => {
+                self.setup_active = false;
+                self.setup_preparing = false;
+                self.fail(error);
+                return;
+            }
+            Stage::Java(..) | Stage::Unpacking | Stage::Preparing(_) => return,
+            Stage::Idle | Stage::Failed(_) => {}
+        }
+        match accounts::files() {
+            Files::Missing => accounts::download_files(),
+            Files::Ready => {
+                self.setup_preparing = true;
+                preparer::start(resources);
+            }
+            Files::Failed(error) => {
+                self.setup_active = false;
+                self.fail(error);
+            }
+            Files::Checking | Files::Downloading(_) => {}
+        }
+    }
+
     fn controller_frame(&mut self, events: &ActiveEventLoop) -> Result<()> {
         use crate::ha_launcher::client::gamepad::Button;
         use winit::keyboard::{Key, NamedKey};

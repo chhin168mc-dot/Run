@@ -281,8 +281,7 @@ pub enum Start {
 }
 
 /// The start's choice, from the app's private files and the game folder `home`: the launcher
-/// after its button, the game after Play (or a restart the game asked for), else the launcher
-/// unless the chosen instance opens directly.
+/// after its button, the game after Play (or a restart the game asked for), else the launcher.
 pub fn start(private: &Path, home: &Path) -> Start {
     let open = std::fs::remove_file(private.join(OPEN)).is_ok();
     let play = private.join(PLAY).is_file();
@@ -291,9 +290,9 @@ pub fn start(private: &Path, home: &Path) -> Start {
     }
     let config = catalog::Config::load(home);
     display::migrate_preferences(&config, home);
-    if !open
-        && (play || config.open_directly || config.onboarding == catalog::OnboardingState::Chosen)
-    {
+    // Only Play (or a restart the game asked for) starts the game: opening the app again, after
+    // leaving the game or after Android closed it, shows the launcher.
+    if !open && play {
         let instance = config.profile_home(home);
         let _ = std::fs::create_dir_all(&instance);
         return Start::Game(instance);

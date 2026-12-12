@@ -1569,18 +1569,29 @@ impl HudAtlas {
                     // a phone whose GPU takes 4096 and whose default resources need 4108 rows
                     // (the PowerVR GE8322) then fits them, instead of losing its packs.
                     let mut changed = false;
+                    // Never the glyphs, and never the slots written at run time (`slots`, all
+                    // under `nokor/`), whose size is their own.
+                    let shrinkable = |name: &str, w: u32, h: u32, len: usize, interface: bool| {
+                        !(name.contains("font/")
+                            || name.starts_with("nokor/")
+                            || w.max(h) <= SMALLEST_SHRUNK_SIDE
+                            || len < (w as usize * h as usize * 4))
+                            && (name.starts_with("gui/") || name.starts_with("ui/")) == interface
+                    };
                     for interface in [false, true] {
+                        // Only the largest sprites go to half size in a round, as `layout_within`
+                        // does: the entities' skins, the armors' and the mobs' textures stay at
+                        // their own size unless nothing larger is left to give.
+                        let largest = images
+                            .iter()
+                            .filter(|(name, w, h, rgba)| shrinkable(name, *w, *h, rgba.len(), interface))
+                            .map(|(_, w, h, _)| (*w).max(*h))
+                            .max()
+                            .unwrap_or(0);
                         for (name, w, h, rgba) in images.iter_mut() {
-                            // Never the glyphs, and never the slots written at run time
-                            // (`slots`, all under `nokor/`), whose size is their own.
-                            if name.contains("font/")
-                                || name.starts_with("nokor/")
-                                || (*w).max(*h) <= SMALLEST_SHRUNK_SIDE
-                                || rgba.len() < (*w as usize * *h as usize * 4)
+                            if !shrinkable(name, *w, *h, rgba.len(), interface)
+                                || (*w).max(*h) < largest
                             {
-                                continue;
-                            }
-                            if (name.starts_with("gui/") || name.starts_with("ui/")) != interface {
                                 continue;
                             }
                             // Keep original GUI units and normalized UVs. Runtime patches

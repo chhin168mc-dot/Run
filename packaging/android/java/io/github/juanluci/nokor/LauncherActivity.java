@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -171,10 +173,22 @@ public final class LauncherActivity extends Activity {
         private final RectF rect = new RectF();
         private final long start = SystemClock.uptimeMillis();
 
+        /** NokorLauncher.jpg, the launcher icon (null if it cannot be read). */
+        private Bitmap logo;
+
         RestartView(Context context, String message, int[] look) {
             super(context);
             this.message = message;
             this.look = look;
+            try {
+                int id = context.getResources().getIdentifier(
+                        "ic_launcher", "mipmap", context.getPackageName());
+                if (id != 0) {
+                    logo = BitmapFactory.decodeResource(context.getResources(), id);
+                }
+            } catch (RuntimeException e) {
+                // No logo, then: the bar and the line still show.
+            }
         }
 
         private static int alpha(int color, float a) {
@@ -222,36 +236,14 @@ public final class LauncherActivity extends Activity {
             float cx = w * 0.5f;
             float cy = Math.max(110f, Math.min(h * 0.37f, h - 150f));
             float size = Math.max(64f, Math.min(h * 0.19f, 88f));
-            // The mark: a ring, a plate, two pillars and the tilted bridge between them.
-            float ring = size * 0.64f;
-            rounded((cx - ring) * u, (cy - ring) * u, ring * 2 * u, ring * 2 * u, ring * 0.36f * u,
-                    alpha(accent, 0.14f));
-            stroke((cx - ring) * u, (cy - ring) * u, ring * 2 * u, ring * 2 * u, ring * 0.36f * u,
-                    1.5f * u, alpha(accent, 0.38f));
-            float plateR = size * 0.46f;
-            rounded((cx - plateR) * u, (cy - plateR) * u, plateR * 2 * u, plateR * 2 * u,
-                    plateR * 0.32f * u, alpha(plate, 0.94f));
-            stroke((cx - plateR) * u, (cy - plateR) * u, plateR * 2 * u, plateR * 2 * u,
-                    plateR * 0.32f * u, 1.4f * u, alpha(plateBorder, 0.85f));
-            float barW = Math.max(size * 0.135f, 3f), barH = Math.max(size * 0.56f, 10f);
-            float offset = size * 0.185f;
-            rounded((cx - offset - barW / 2) * u, (cy - barH / 2) * u, barW * u, barH * u,
-                    barW / 2 * u, textColor);
-            rounded((cx + offset - barW / 2) * u, (cy - barH / 2) * u, barW * u, barH * u,
-                    barW / 2 * u, accent);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeWidth(Math.max(barW * 0.92f, 2.5f) * u);
-            paint.setColor(accent);
-            canvas.drawLine((cx - offset) * u, (cy + size * 0.065f) * u, (cx + offset) * u,
-                    (cy - size * 0.065f) * u, paint);
-
-            float titleY = cy + size * 0.68f;
-            text("NOKOR", cx * u, titleY * u, 24f * u,
-                    Typeface.create("sans-serif-medium", Typeface.BOLD), textColor);
-            float subY = titleY + 32f;
-            text("RUST EDITION  •  ANDROID LAUNCHER", cx * u, subY * u, 11.5f * u,
-                    Typeface.create("sans-serif-medium", Typeface.NORMAL), alpha(muted, 0.9f));
+            // The logo (NokorLauncher.jpg), as the launcher's intro draws it (draw_nokor_intro).
+            float half = size * 1.1f;
+            if (logo != null) {
+                rect.set((cx - half) * u, (cy - half) * u, (cx + half) * u, (cy + half) * u);
+                paint.setFilterBitmap(true);
+                canvas.drawBitmap(logo, null, rect, paint);
+            }
+            float subY = cy + half;
             // Android is switching processes, so there is no percentage to report.
             float t = (SystemClock.uptimeMillis() - start) / 1000f;
             float bw = Math.max(180f, Math.min(w * 0.34f, 260f)), bh = 6f;
