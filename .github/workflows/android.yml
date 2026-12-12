@@ -118,20 +118,36 @@ jobs:
           test -n "$KEYSTORE" || exit 0
           mkdir -p target/android
           echo "$KEYSTORE" | base64 -d > target/android/debug.keystore
+      # The native mods asked for: only ids of native-mods/ count. Anything else typed in the field (a file
+      # name such as native_build.sh) is ignored with a warning, and with none left this is the normal build.
+      - name: Check the native mods asked for
+        id: mods
+        env:
+          ASKED: ${{ inputs.native_mods }}
+        run: |
+          valid=()
+          for id in $ASKED; do
+            if [[ "$id" =~ ^[a-z0-9][a-z0-9_-]*$ && -f "native-mods/$id/mixins/$id/nokor-mixin.toml" ]]; then
+              valid+=("$id")
+            else
+              echo "::warning::$id is not a mod of native-mods/, ignored (leave native_mods empty for a normal build)"
+            fi
+          done
+          echo "list=${valid[*]}" >> "$GITHUB_OUTPUT"
       # Compile v2: the arm64 APK's game is a set of Rust libraries (the mod API's crates and the mod host among
       # them), so a native mod plays from a small library of its own beside them, which mod-builds' store builds
       # for this commit and profile (its store-base.yml runs this same build). The other ABIs have no store.
       - name: The game and the mod API as dylibs
-        if: matrix.abi == 'arm64-v8a' && !inputs.native_mods
+        if: matrix.abi == 'arm64-v8a' && !steps.mods.outputs.list
         run: python3 tools/android_native_sdk.py prepare
       - name: Build the APK
         env:
-          RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && !inputs.native_mods && '-C prefer-dynamic' || '' }}
+          RUSTFLAGS: ${{ matrix.abi == 'arm64-v8a' && !steps.mods.outputs.list && '-C prefer-dynamic' || '' }}
           ABI: ${{ matrix.abi }}
           NOKOR_ANDROID_KEY_ALIAS: ${{ env.RELEASE_BUILD == 'true' && secrets.NOKOR_KEY_ALIAS || 'nokor-debug' }}
           NOKOR_ANDROID_STORE_PASSWORD: ${{ secrets.NOKOR_STORE_PASSWORD }}
           NOKOR_ANDROID_KEY_PASSWORD: ${{ secrets.NOKOR_KEY_PASSWORD }}
-          MODS: ${{ inputs.native_mods }}
+          MODS: ${{ steps.mods.outputs.list }}
           PROFILE: ${{ env.RELEASE_BUILD == 'true' && 'fast' || 'quick' }}
           VARIANT: ${{ env.PREVIEW == 'true' && '--preview' || '' }}
         # Releases with the fast profile (fewer codegen units: a little quicker in game). With native mods, the APK
@@ -143,8 +159,6 @@ jobs:
           fi
           bundles=()
           for id in $MODS; do
-            [[ "$id" =~ ^[a-z0-9][a-z0-9_-]*$ && -f "native-mods/$id/mixins/$id/nokor-mixin.toml" ]] || \
-              { echo "$id is not a mod of native-mods/"; exit 1; }
             bundles+=("native-mods/$id/mixins/$id")
           done
           bash packaging/android/native_build.sh . "$RUNNER_TEMP/native" "${bundles[@]}"
