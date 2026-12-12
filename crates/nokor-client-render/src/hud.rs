@@ -1571,25 +1571,40 @@ impl HudAtlas {
                     let mut changed = false;
                     // Never the glyphs, and never the slots written at run time (`slots`, all
                     // under `nokor/`), whose size is their own.
-                    let shrinkable = |name: &str, w: u32, h: u32, len: usize, interface: bool| {
+                    // Three classes shrink in this order: the rest, then the interface's, and last
+                    // the entities' (the players' skins, the armors, the mobs): their textures are
+                    // small, and at half size they are a blur.
+                    let class_of = |name: &str, w: u32, h: u32| -> u8 {
+                        if name.starts_with("gui/") || name.starts_with("ui/") {
+                            1
+                        } else if name.starts_with("entity/") && w.max(h) > 64 {
+                            2
+                        } else if name.starts_with("entity/") {
+                            // A skin, an armor layer, a small mob: at half size its face is gone.
+                            3
+                        } else {
+                            0
+                        }
+                    };
+                    let shrinkable = |name: &str, w: u32, h: u32, len: usize, class: u8| {
                         !(name.contains("font/")
                             || name.starts_with("nokor/")
                             || w.max(h) <= SMALLEST_SHRUNK_SIDE
                             || len < (w as usize * h as usize * 4))
-                            && (name.starts_with("gui/") || name.starts_with("ui/")) == interface
+                            && class_of(name, w, h) == class
                     };
-                    for interface in [false, true] {
+                    for class in 0u8..4 {
                         // Only the largest sprites go to half size in a round, as `layout_within`
                         // does: the entities' skins, the armors' and the mobs' textures stay at
                         // their own size unless nothing larger is left to give.
                         let largest = images
                             .iter()
-                            .filter(|(name, w, h, rgba)| shrinkable(name, *w, *h, rgba.len(), interface))
+                            .filter(|(name, w, h, rgba)| shrinkable(name, *w, *h, rgba.len(), class))
                             .map(|(_, w, h, _)| (*w).max(*h))
                             .max()
                             .unwrap_or(0);
                         for (name, w, h, rgba) in images.iter_mut() {
-                            if !shrinkable(name, *w, *h, rgba.len(), interface)
+                            if !shrinkable(name, *w, *h, rgba.len(), class)
                                 || (*w).max(*h) < largest
                             {
                                 continue;
@@ -1614,7 +1629,7 @@ impl HudAtlas {
                         if changed {
                             log::info!(
                                 "Reduced {} atlas sprites to fit the adapter's {limit}px texture limit",
-                                if interface { "interface" } else { "non-UI" }
+                                ["non-UI", "interface", "large entity", "entity"][class as usize]
                             );
                             break;
                         }
