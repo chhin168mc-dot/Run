@@ -1,622 +1,933 @@
-diff --git a/crates/nokor-client-render/Cargo.toml b/crates/nokor-client-render/Cargo.toml
-index 8d453c4..627cbc6 100644
---- a/crates/nokor-client-render/Cargo.toml
-+++ b/crates/nokor-client-render/Cargo.toml
-@@ -50,6 +50,8 @@ miniz_oxide = "0.8"
- naga = { version = "30.0.1", features = ["wgsl-in", "glsl-in", "hlsl-out"] }
- half = "2"
- png = "0.18"
-+rustybuzz = "0.20"
-+unicode-segmentation = "1.12"
- # Project icons served by Modrinth are often WebP or JPEG rather than PNG, and
- # the pack browser showed nothing for those. Both are small pure-Rust decoders.
- image-webp = { version = "0.2", default-features = false }
+diff --git a/crates/nokor-client-render/src/android_controls.rs b/crates/nokor-client-render/src/android_controls.rs
+index 4ee6496..f930bdb 100644
+--- a/crates/nokor-client-render/src/android_controls.rs
++++ b/crates/nokor-client-render/src/android_controls.rs
+@@ -789,7 +789,9 @@ impl TouchControls {
+                     Control::Jump => "ui/jump",
+                     Control::Sneak => "ui/sneak",
+                     Control::Pause => "ui/pause_icon",
+-                    Control::Chat | Control::Debug | Control::Perspective => "gui",
++                    Control::Chat => "ui/chat_icon",
++                    Control::Debug => "ui/debug_icon",
++                    Control::Perspective => "ui/perspective_icon",
+                     Control::Inventory => "ui/more-dots",
+                     Control::Settings => "ui/gear",
+                     Control::Offhand | Control::Shield => "ui/joystick_knob",
+@@ -797,11 +799,6 @@ impl TouchControls {
+                 };
+                 let bounds = [x, y, size, size];
+                 match control {
+-                    Control::Chat => region(b, a, "gui", [200.0, 82.0, 18.0, 18.0], bounds, color),
+-                    Control::Debug => region(b, a, "gui", [236.0, 82.0, 18.0, 18.0], bounds, color),
+-                    Control::Perspective => {
+-                        region(b, a, "gui", [236.0, 46.0, 18.0, 18.0], bounds, color)
+-                    }
+                     Control::Offhand | Control::Shield => {
+                         let label = if control == Control::Offhand {
+                             "Swap"
+@@ -820,8 +817,11 @@ impl TouchControls {
+                             color,
+                         );
+                     }
+-                    Control::Pause | Control::Settings => {
+-                        // The same square frame as Chat, sampled without its speech glyph.
++                    Control::Pause
++                    | Control::Settings
++                    | Control::Chat
++                    | Control::Debug
++                    | Control::Perspective => {
+                         menu_frame(b, a, bounds, color);
+                         fitted_sprite(
+                             b,
+@@ -1673,15 +1673,6 @@ pub fn draw_single_mcpe_control(
+         Control::Move => "ui/joystick_frame",
+     };
+     match control {
+-        Control::Chat if a.sprites.contains_key("gui/bedrock/gui") => {
+-            region(b, a, "gui", [200.0, 82.0, 18.0, 18.0], bounds, color)
+-        }
+-        Control::Debug if a.sprites.contains_key("gui/bedrock/gui") => {
+-            region(b, a, "gui", [236.0, 82.0, 18.0, 18.0], bounds, color)
+-        }
+-        Control::Perspective if a.sprites.contains_key("gui/bedrock/gui") => {
+-            region(b, a, "gui", [236.0, 46.0, 18.0, 18.0], bounds, color)
+-        }
+         Control::Offhand | Control::Shield => {
+             let label = if control == Control::Offhand {
+                 "Swap"
+@@ -1700,7 +1691,11 @@ pub fn draw_single_mcpe_control(
+                 color,
+             );
+         }
+-        Control::Pause | Control::Settings => {
++        Control::Pause
++        | Control::Settings
++        | Control::Chat
++        | Control::Debug
++        | Control::Perspective => {
+             menu_frame(b, a, bounds, color);
+             fitted_sprite(
+                 b,
+@@ -1923,6 +1918,18 @@ fn fitted_sprite(b: &mut HudBatch, a: &HudAtlas, name: &str, [x, y, w, h]: [f32;
+         } else if name.contains("pause") {
+             b.fill(a, cx - u * 1.8, cy - u * 2.2, u * 1.2, u * 4.4, fg);
+             b.fill(a, cx + u * 0.6, cy - u * 2.2, u * 1.2, u * 4.4, fg);
++        } else if name.contains("chat") {
++            b.fill(a, cx - u * 2.4, cy - u * 2.0, u * 4.8, u * 3.4, fg);
++            b.fill(a, cx - u * 1.4, cy + u * 1.4, u * 1.4, u * 1.0, fg);
++            b.fill(a, cx - u * 1.5, cy - u * 0.8, u * 3.0, u * 0.6, bg);
++        } else if name.contains("debug") {
++            b.fill(a, cx - u * 1.8, cy - u * 1.4, u * 3.6, u * 3.0, fg);
++            b.fill(a, cx - u * 1.2, cy - u * 2.4, u * 0.7, u * 1.0, fg);
++            b.fill(a, cx + u * 0.5, cy - u * 2.4, u * 0.7, u * 1.0, fg);
++        } else if name.contains("perspective") {
++            b.fill(a, cx - u * 2.4, cy - u * 1.4, u * 4.8, u * 3.2, fg);
++            b.fill(a, cx - u * 1.1, cy - u * 2.2, u * 2.2, u * 0.8, fg);
++            b.fill(a, cx - u * 0.9, cy - u * 0.6, u * 1.8, u * 1.6, bg);
+         } else {
+             b.fill(a, cx - u * 1.6, cy - u * 1.6, u * 3.2, u * 3.2, fg);
+         }
 diff --git a/crates/nokor-client-render/src/font.rs b/crates/nokor-client-render/src/font.rs
-index 69b0419..1ea0e03 100644
+index 1ea0e03..c93c35d 100644
 --- a/crates/nokor-client-render/src/font.rs
 +++ b/crates/nokor-client-render/src/font.rs
-@@ -117,10 +117,20 @@ struct Region {
- struct Cache {
-     /// Every font by id, the default one first (the common lookup).
-     sets: Vec<(String, FontSet)>,
-+    shaped_glyphs: crate::fast_hash::FxHashMap<u16, Glyph>,
-+    khmer_shaper: Option<crate::khmer_shaper::KhmerShaper>,
-     region: Region,
-     /// `Font.random`: picks obfuscated glyphs.
-     random: nokor_core::random::LegacyRandom,
- }
-+
-+/// One positioned glyph produced by shaping a Khmer text run.
-+#[derive(Clone, Copy, Debug)]
-+pub struct PositionedGlyph {
-+    pub glyph: Glyph,
-+    pub x_offset: f32,
-+    pub x_advance: f32,
-+}
- pub struct Font {
-     /// The atlas rects of every texture, by resource name: a bitmap provider's
-     /// `file` may name any texture, not only one under `textures/font`.
-@@ -684,6 +694,8 @@ impl Font {
-             metrics_only,
-             cache: RefCell::new(Cache {
-                 sets: Vec::new(),
-+                shaped_glyphs: Default::default(),
-+                khmer_shaper: None,
-                 region: Region {
-                     cursor: (0, 0),
-                     row: 0,
-@@ -724,7 +736,12 @@ impl Font {
-                 (id, set)
-             })
-             .collect();
--        font.cache.borrow_mut().sets = sets;
-+        let khmer_shaper = crate::khmer_shaper::KhmerShaper::load(&font.source);
-+        {
-+            let mut cache = font.cache.borrow_mut();
-+            cache.sets = sets;
-+            cache.khmer_shaper = khmer_shaper;
-+        }
-         font
+@@ -846,6 +846,9 @@ impl Font {
      }
-     /// `FontManager`: a font's providers with references expanded.
-@@ -776,6 +793,10 @@ impl Font {
-             set.non_fishy.clear();
-             set.by_width = None;
-         }
-+        cache.shaped_glyphs.clear();
-+        if let Some(shaper) = &mut cache.khmer_shaper {
-+            shaper.clear_cache();
+     /// The first active provider's glyph, else the missing glyph.
+     fn glyph_of(&self, id: &str, c: char) -> Glyph {
++        if matches!(c, '\u{200B}'..='\u{200D}') {
++            return Glyph::default();
 +        }
-         cache.region.cursor = (0, 0);
-         cache.region.row = 0;
-         cache.region.full = false;
-@@ -1110,11 +1131,99 @@ impl Font {
-         let g = self.glyph_styled(c, style);
-         g.advance + if style.is_bold() { g.offset } else { 0.0 }
-     }
-+    /// Shapes a contiguous run of Khmer text via `rustybuzz` and ensures all
-+    /// resulting `GlyphId`s are rasterized into the shared HUD atlas.
-+    pub fn shape_khmer_run(&self, run: &str) -> Option<Vec<PositionedGlyph>> {
-+        let mut cache = self.cache.borrow_mut();
-+        let Cache {
-+            shaped_glyphs,
-+            khmer_shaper,
-+            region,
-+            ..
-+        } = &mut *cache;
-+        let shaper = khmer_shaper.as_mut()?;
-+        let shaped = shaper.shape_run(run).to_vec();
-+        let mut out = Vec::with_capacity(shaped.len());
-+        for sg in shaped {
-+            let mut glyph = if let Some(&cached) = shaped_glyphs.get(&sg.glyph_id) {
-+                cached
-+            } else if self.metrics_only {
-+                Glyph {
-+                    rect: None,
-+                    advance: sg.x_advance,
-+                    offset: 1.0,
-+                    ..self.missing
-+                }
-+            } else if let Some((g, bitmap)) = shaper.rasterize_glyph(sg.glyph_id) {
-+                let resolved = match bitmap {
-+                    Some((w, h, rgba)) => {
-+                        if let Some((x, y)) = region.place(w, h, rgba, self.atlas, self.region) {
-+                            Glyph {
-+                                rect: Some(glyph_rect(x, y, w, h, self.atlas)),
-+                                ..g
-+                            }
-+                        } else {
-+                            self.missing
-+                        }
-+                    }
-+                    None => g,
-+                };
-+                shaped_glyphs.insert(sg.glyph_id, resolved);
-+                resolved
-+            } else {
-+                self.missing
-+            };
-+            glyph.top -= sg.y_offset;
-+            glyph.bottom -= sg.y_offset;
-+            out.push(PositionedGlyph {
-+                glyph,
-+                x_offset: sg.x_offset,
-+                x_advance: sg.x_advance,
-+            });
-+        }
-+        Some(out)
-+    }
-+    fn measure_styled_runs(&self, t: &Text) -> f32 {
-+        let items: Vec<(char, &Style)> = t.chars().collect();
-+        let mut total = 0.0f32;
-+        let mut idx = 0usize;
-+        while idx < items.len() {
-+            let (ch, style) = items[idx];
-+            if crate::khmer_shaper::is_khmer_char(ch) && style.inline_object.is_none() {
-+                let mut run = String::new();
-+                while idx < items.len()
-+                    && items[idx].1 == style
-+                    && (crate::khmer_shaper::is_khmer_char(items[idx].0)
-+                        || crate::khmer_shaper::is_khmer_combining(items[idx].0))
-+                {
-+                    run.push(items[idx].0);
-+                    idx += 1;
-+                }
-+                if let Some(shaped) = self.shape_khmer_run(&run) {
-+                    let bold = style.is_bold();
-+                    for pg in shaped {
-+                        total += pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
-+                    }
-+                    continue;
-+                }
-+                for rc in run.chars() {
-+                    total += self.advance(rc, style);
-+                }
-+                continue;
-+            }
-+            total += self.advance(ch, style);
-+            idx += 1;
-+        }
-+        total.ceil()
-+    }
-     /// Font.width of plain text (legacy codes are formatting, not glyphs).
-     pub fn width(&self, s: &str) -> f32 {
-         if s.contains('§') {
-             return self.width_text(&Text::legacy(s));
-         }
-+        if crate::khmer_shaper::has_khmer(s) {
-+            return self.measure_styled_runs(&Text::literal(s));
-+        }
-         crate::bidi::visual_str(s)
-             .chars()
-             .map(|c| self.glyph(c).advance)
-@@ -1125,7 +1234,11 @@ impl Font {
-     /// not glyphs. Right-to-left text is measured as it is drawn, shaped.
-     pub fn width_text(&self, t: &Text) -> f32 {
-         let t = t.resolved();
--        crate::bidi::visual(&t)
-+        let visual = crate::bidi::visual(&t);
-+        if visual.chars().any(|(c, _)| crate::khmer_shaper::is_khmer_char(c)) {
-+            return self.measure_styled_runs(&visual);
-+        }
-+        visual
-             .chars()
-             .map(|(c, s)| self.advance(c, s))
-             .sum::<f32>()
-@@ -1135,7 +1248,11 @@ impl Font {
-     /// with `FormattedCharSequence.forward`: every character is a glyph, a
-     /// `§` included (`StringDecomposer.iterate`, not `iterateFormatted`).
-     pub fn width_drawn(&self, t: &Text) -> f32 {
--        crate::bidi::visual(t)
-+        let visual = crate::bidi::visual(t);
-+        if visual.chars().any(|(c, _)| crate::khmer_shaper::is_khmer_char(c)) {
-+            return self.measure_styled_runs(&visual);
-+        }
-+        visual
-             .chars()
-             .map(|(c, s)| self.advance(c, s))
-             .sum::<f32>()
-@@ -1148,6 +1265,8 @@ impl Font {
-     pub fn split_lines(&self, t: &Text, max_width: f32) -> Vec<(Text, bool)> {
-         let max_width = max_width.max(1.0);
-         let chars: Vec<(char, &Style)> = t.chars().collect();
-+        let plain: String = chars.iter().map(|(c, _)| *c).collect();
-+        let safe_breaks = crate::khmer_shaper::cluster_char_boundaries(&plain);
-         let n = chars.len();
-         let mut out = Vec::new();
-         let (mut start, mut wrapped, mut force_new_line) = (0, false, false);
-@@ -1168,7 +1287,12 @@ impl Font {
-                 if !had_visible || width <= max_width {
-                     had_visible |= advance != 0.0;
-                 } else {
--                    split = Some(last_space.unwrap_or(i));
-+                    let safe_i = safe_breaks
-+                        .iter()
-+                        .copied()
-+                        .rfind(|&b| b <= i && b > start)
-+                        .unwrap_or(i);
-+                    split = Some(last_space.unwrap_or(safe_i));
-                     break;
+         let mut cache = self.cache.borrow_mut();
+         let Cache { sets, region, .. } = &mut *cache;
+         // FontManager.getFontSetRaw: a font that doesn't exist draws every
+@@ -1154,25 +1157,29 @@ impl Font {
+                     offset: 1.0,
+                     ..self.missing
                  }
-             }
-@@ -1226,6 +1350,8 @@ impl Font {
-     /// `StringSplitter.LineBreakFinder` fed by `StringDecomposer.iterateFormatted`:
-     /// where the parts break (a character index) and the style there.
-     fn line_break(&self, parts: &[(Vec<char>, Span)], max_width: f32) -> Option<(usize, Style)> {
-+        let flat_str: String = parts.iter().flat_map(|(v, _)| v.iter().copied()).collect();
-+        let safe_breaks = crate::khmer_shaper::cluster_char_boundaries(&flat_str);
-         let (mut width, mut had_visible, mut last_space) = (0.0f32, false, None);
-         let mut offset = 0;
-         for (contents, part_style) in parts {
-@@ -1252,7 +1378,12 @@ impl Font {
-                 let advance = self.advance(c, &style);
-                 width += advance;
-                 if had_visible && width > max_width {
--                    return Some(last_space.unwrap_or((at, style)));
-+                    let safe_at = safe_breaks
-+                        .iter()
-+                        .copied()
-+                        .rfind(|&b| b <= at)
-+                        .unwrap_or(at);
-+                    return Some(last_space.unwrap_or((safe_at, style)));
+-            } else if let Some((g, bitmap)) = shaper.rasterize_glyph(sg.glyph_id) {
+-                let resolved = match bitmap {
++            } else if let Some((g, bitmap)) = shaper.rasterize_glyph(sg.glyph_id, sg.x_advance) {
++                match bitmap {
+                     Some((w, h, rgba)) => {
+                         if let Some((x, y)) = region.place(w, h, rgba, self.atlas, self.region) {
+-                            Glyph {
++                            let resolved = Glyph {
+                                 rect: Some(glyph_rect(x, y, w, h, self.atlas)),
+                                 ..g
+-                            }
++                            };
++                            shaped_glyphs.insert(sg.glyph_id, resolved);
++                            resolved
+                         } else {
+                             self.missing
+                         }
+                     }
+-                    None => g,
+-                };
+-                shaped_glyphs.insert(sg.glyph_id, resolved);
+-                resolved
++                    None => {
++                        shaped_glyphs.insert(sg.glyph_id, g);
++                        g
++                    }
++                }
+             } else {
+                 self.missing
+             };
++            glyph.advance = sg.x_advance;
+             glyph.top -= sg.y_offset;
+             glyph.bottom -= sg.y_offset;
+             out.push(PositionedGlyph {
+@@ -1202,7 +1209,12 @@ impl Font {
+                 if let Some(shaped) = self.shape_khmer_run(&run) {
+                     let bold = style.is_bold();
+                     for pg in shaped {
+-                        total += pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
++                        total += pg.x_advance
++                            + if bold && pg.x_advance > 0.0 {
++                                pg.glyph.offset
++                            } else {
++                                0.0
++                            };
+                     }
+                     continue;
                  }
-                 had_visible |= advance != 0.0;
-                 i += 1;
 diff --git a/crates/nokor-client-render/src/hud.rs b/crates/nokor-client-render/src/hud.rs
-index 9967c29..6c98e3b 100644
+index 6c98e3b..51b4e78 100644
 --- a/crates/nokor-client-render/src/hud.rs
 +++ b/crates/nokor-client-render/src/hud.rs
-@@ -2953,7 +2953,51 @@ impl HudBatch {
-         let mut glyphs = Vec::new();
-         let mut cursor = x;
-         let mut previous = None;
--        for (i, (ch, style)) in text.chars().enumerate() {
-+        let items: Vec<(char, &crate::text::Style)> = text.chars().collect();
-+        let mut idx = 0usize;
-+        while idx < items.len() {
-+            let (ch, style) = items[idx];
-+            if crate::khmer_shaper::is_khmer_char(ch) && style.inline_object.is_none() {
-+                let start = idx;
-+                let mut run = String::new();
-+                while idx < items.len()
-+                    && items[idx].1 == style
-+                    && (crate::khmer_shaper::is_khmer_char(items[idx].0)
-+                        || crate::khmer_shaper::is_khmer_combining(items[idx].0))
-+                {
-+                    run.push(items[idx].0);
-+                    idx += 1;
-+                }
-+                if let Some(shaped) = font.shape_khmer_run(&run) {
-+                    let c = style.color.map_or(color, |rgb| {
-+                        rgba((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, alpha)
-+                    });
-+                    let bold = style.is_bold();
-+                    for (gi, pg) in shaped.into_iter().enumerate() {
-+                        let first = (start == 0 && gi == 0) || world && previous != Some(style);
-+                        previous = Some(style);
-+                        let adv = pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
-+                        glyphs.push((
-+                            cursor + pg.x_offset,
-+                            pg.glyph,
-+                            c,
-+                            style.shadow_color,
-+                            bold,
-+                            style.is_italic(),
-+                            style.underlined == Some(true),
-+                            style.strikethrough == Some(true),
-+                            first,
-+                            adv,
-+                            None,
-+                        ));
-+                        cursor += adv;
-+                    }
-+                    continue;
-+                }
-+                idx = start;
-+            }
-+            let i = idx;
-+            idx += 1;
-             let object = (ch == '\u{fffc}')
-                 .then_some(style.inline_object.as_ref())
-                 .flatten();
-diff --git a/crates/nokor-client-render/src/khmer_shaper.rs b/crates/nokor-client-render/src/khmer_shaper.rs
-new file mode 100644
-index 0000000..3600b32
---- /dev/null
-+++ b/crates/nokor-client-render/src/khmer_shaper.rs
-@@ -0,0 +1,273 @@
-+//! OpenType Khmer script shaping (`rustybuzz`) and grapheme-cluster
-+//! boundary helpers for Nokor.
-+//!
-+//! Why this exists: Vanilla Minecraft's per-character `ab_glyph` / `unihex`
-+//! lookup draws Khmer scalars independently, turning `ខ្មែរ` into `ខ្ ែរ`
-+//! (broken Coeng `U+17D2`, un-reordered pre-base vowel `ែ`, and unanchored
-+//! subscript/diacritic marks). Routing Khmer runs through `rustybuzz` with
-+//! `NotoSansKhmer-Regular.ttf` performs full OpenType GSUB/GPOS shaping on
-+//! Desktop and Android without C/NDK HarfBuzz build dependencies.
-+
-+use crate::resource_source::ResourceSource;
-+use ab_glyph::{Font as _, ScaleFont as _};
-+use rustybuzz::{Direction, Face, Script, UnicodeBuffer};
-+use std::collections::HashMap;
-+use std::str::FromStr;
-+use unicode_segmentation::UnicodeSegmentation;
-+
-+/// Unicode Khmer block (`U+1780..=U+17FF`) and Khmer Symbols (`U+19E0..=U+19FF`).
-+#[inline]
-+pub fn is_khmer_char(c: char) -> bool {
-+    matches!(c, '\u{1780}'..='\u{17FF}' | '\u{19E0}'..='\u{19FF}')
-+}
-+
-+#[inline]
-+pub fn has_khmer(s: &str) -> bool {
-+    s.chars().any(is_khmer_char)
-+}
-+
-+/// Returns `true` if `c` is a Khmer combining mark or Coeng subscript trigger.
-+#[inline]
-+pub fn is_khmer_combining(c: char) -> bool {
-+    matches!(c, '\u{17B6}'..='\u{17D3}' | '\u{17DD}')
-+}
-+
-+/// Returns safe cursor / wrap boundaries in **char indices** (from `0` to `s.chars().count()`).
-+/// Never splits inside an extended grapheme cluster or across a Khmer Coeng (`U+17D2`)
-+/// consonant subscript pair so `ខ្មែរ` stays intact for navigation and wrapping.
-+pub fn cluster_char_boundaries(s: &str) -> Vec<usize> {
-+    let raw_clusters: Vec<&str> = s.graphemes(true).collect();
-+    if raw_clusters.is_empty() {
-+        return vec![0];
-+    }
-+
-+    // Defensive pass: if a grapheme segmenter ever left Coeng (U+17D2) at the
-+    // end of a segment, fuse it with the following consonant cluster.
-+    let mut merged: Vec<String> = Vec::with_capacity(raw_clusters.len());
-+    for seg in raw_clusters {
-+        if let Some(prev) = merged.last_mut()
-+            && prev.ends_with('\u{17D2}')
-+        {
-+            prev.push_str(seg);
+@@ -261,6 +261,71 @@ fn android_utility_sprites(images: &[PackedImage]) -> Vec<PackedImage> {
+             ));
+         }
+     }
++    const CHAT: [&str; 13] = [
++        ".............",
++        ".###########.",
++        "#############",
++        "##.........##",
++        "##.#######.##",
++        "##.........##",
++        "##.#####...##",
++        "##.........##",
++        "#############",
++        ".####...####.",
++        ".###.........",
++        ".##..........",
++        ".............",
++    ];
++    const DEBUG: [&str; 13] = [
++        "..#.......#..",
++        "...#.....#...",
++        "....#####....",
++        "..#########..",
++        "###.##.##.###",
++        "...#######...",
++        "#####.#.#####",
++        "...#######...",
++        "..##.###.##..",
++        ".#..#####..#.",
++        ".....###.....",
++        ".............",
++        ".............",
++    ];
++    const PERSPECTIVE: [&str; 13] = [
++        "....#####....",
++        "...#######...",
++        ".###########.",
++        "#############",
++        "####.###.####",
++        "###.##.##.###",
++        "###.#...#.###",
++        "###.##.##.###",
++        "####.###.####",
++        "#############",
++        "#############",
++        ".............",
++        ".............",
++    ];
++    for (sprite_name, rows) in [
++        ("gui/bedrock/ui/chat_icon", CHAT),
++        ("gui/bedrock/ui/debug_icon", DEBUG),
++        ("gui/bedrock/ui/perspective_icon", PERSPECTIVE),
++    ] {
++        if images.iter().any(|i| i.0 == sprite_name) {
 +            continue;
 +        }
-+        merged.push(seg.to_owned());
-+    }
-+
-+    let mut boundaries = Vec::with_capacity(merged.len() + 1);
-+    boundaries.push(0);
-+    let mut char_pos = 0usize;
-+    for cluster in &merged {
-+        char_pos += cluster.chars().count();
-+        boundaries.push(char_pos);
-+    }
-+    boundaries
-+}
-+
-+/// Step cursor left by one indivisible Khmer/Unicode grapheme cluster.
-+pub fn prev_cluster_char(s: &str, cursor_chars: usize) -> usize {
-+    let boundaries = cluster_char_boundaries(s);
-+    let mut prev = 0usize;
-+    for &b in &boundaries {
-+        if b < cursor_chars {
-+            prev = b;
-+        } else {
-+            break;
++        let mut pixels = Vec::with_capacity(13 * 13 * 4);
++        for row in rows {
++            for px in row.bytes() {
++                if px == b'#' {
++                    pixels.extend_from_slice(&[0, 0, 0, 255]);
++                } else {
++                    pixels.extend_from_slice(&[0, 0, 0, 0]);
++                }
++            }
 +        }
++        out.push((sprite_name.into(), 13, 13, pixels));
 +    }
-+    prev
-+}
-+
-+/// Step cursor right by one indivisible Khmer/Unicode grapheme cluster.
-+pub fn next_cluster_char(s: &str, cursor_chars: usize) -> usize {
-+    let boundaries = cluster_char_boundaries(s);
-+    let total = *boundaries.last().unwrap_or(&0);
-+    for &b in &boundaries {
-+        if b > cursor_chars {
-+            return b;
+     out
+ }
+ 
+@@ -1589,6 +1654,8 @@ impl HudAtlas {
+                     let shrinkable = |name: &str, w: u32, h: u32, len: usize, class: u8| {
+                         !(name.contains("font/")
+                             || name.starts_with("nokor/")
++                            || name.starts_with("nokor:")
++                            || name.starts_with("gui/bedrock/")
+                             || w.max(h) <= SMALLEST_SHRUNK_SIDE
+                             || len < (w as usize * h as usize * 4))
+                             && class_of(name, w, h) == class
+@@ -2076,6 +2143,16 @@ impl HudAtlas {
+         {
+             edition.3 = pixels;
+         }
++        // Replace the classic "MINECRAFT" title logo with "NokorLauncher".
++        if let Some(logo) = images
++            .iter_mut()
++            .find(|i| i.0 == crate::title_edition::TITLE_SPRITE)
++        {
++            let (w, h, pixels) = crate::title_edition::nokor_launcher_logo();
++            logo.1 = w;
++            logo.2 = h;
++            logo.3 = pixels;
 +        }
+         images.push(("nokor/white".into(), 4, 4, vec![255; 64]));
+         // The main menu's Mods button, unless a pack brought its own icon.
+         let mods_icon = crate::mods_screen::icon_image();
+@@ -2976,7 +3053,7 @@ impl HudBatch {
+                     for (gi, pg) in shaped.into_iter().enumerate() {
+                         let first = (start == 0 && gi == 0) || world && previous != Some(style);
+                         previous = Some(style);
+-                        let adv = pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
++                        let adv = pg.x_advance + if bold && pg.x_advance > 0.0 { pg.glyph.offset } else { 0.0 };
+                         glyphs.push((
+                             cursor + pg.x_offset,
+                             pg.glyph,
+diff --git a/crates/nokor-client-render/src/khmer_shaper.rs b/crates/nokor-client-render/src/khmer_shaper.rs
+index 9656764..c09a104 100644
+--- a/crates/nokor-client-render/src/khmer_shaper.rs
++++ b/crates/nokor-client-render/src/khmer_shaper.rs
+@@ -1,15 +1,8 @@
+ //! OpenType Khmer script shaping (`rustybuzz`) and grapheme-cluster
+ //! boundary helpers for Nokor.
+-//!
+-//! Why this exists: Vanilla Minecraft's per-character `ab_glyph` / `unihex`
+-//! lookup draws Khmer scalars independently, turning `ខ្មែរ` into `ខ្ ែរ`
+-//! (broken Coeng `U+17D2`, un-reordered pre-base vowel `ែ`, and unanchored
+-//! subscript/diacritic marks). Routing Khmer runs through `rustybuzz` with
+-//! `NotoSansKhmer-Regular.ttf` performs full OpenType GSUB/GPOS shaping on
+-//! Desktop and Android without C/NDK HarfBuzz build dependencies.
+ 
+ use crate::resource_source::ResourceSource;
+-use ab_glyph::{Font as _, ScaleFont as _};
++use ab_glyph::Font as _;
+ use rustybuzz::{Direction, Face, Script, UnicodeBuffer};
+ use std::collections::HashMap;
+ use std::str::FromStr;
+@@ -26,10 +19,14 @@ pub fn has_khmer(s: &str) -> bool {
+     s.chars().any(is_khmer_char)
+ }
+ 
+-/// Returns `true` if `c` is a Khmer combining mark or Coeng subscript trigger.
++/// Returns `true` if `c` is a Khmer combining mark, Coeng subscript trigger,
++/// or zero-width joiner/space used inside Khmer syllable runs.
+ #[inline]
+ pub fn is_khmer_combining(c: char) -> bool {
+-    matches!(c, '\u{17B6}'..='\u{17D3}' | '\u{17DD}')
++    matches!(
++        c,
++        '\u{17B6}'..='\u{17D3}' | '\u{17DD}' | '\u{200B}'..='\u{200D}'
++    )
+ }
+ 
+ /// Returns safe cursor / wrap boundaries in **char indices** (from `0` to `s.chars().count()`).
+@@ -108,6 +105,7 @@ pub struct KhmerShaper {
+     units_per_em: f32,
+     gui_size: f32,
+     oversample: f32,
++    px_scale: ab_glyph::PxScale,
+     run_cache: HashMap<String, Vec<ShapedGlyph>>,
+ }
+ 
+@@ -138,12 +136,24 @@ impl KhmerShaper {
+         let face = Face::from_slice(&bytes, 0)?;
+         let units_per_em = face.units_per_em().max(1) as f32;
+         let ab_font = ab_glyph::FontVec::try_from_vec(bytes.clone()).ok()?;
++        // 13.5 GUI px gives Khmer consonant bodies ~7.3px height (matching Minecraft's
++        // bitmap cap height and slightly larger for clear subscript/vowel legibility).
++        let gui_size = 13.5f32;
++        let oversample = 4.0f32;
++        // Match Nokor's TrueType::load_true_type: ab_glyph scales by height_unscaled,
++        // whereas HarfBuzz/rustybuzz positions in units_per_em. Scaling by
++        // height_unscaled / units_per_em locks rasterized glyphs 1:1 to GSUB/GPOS advances.
++        let pixels_per_em = (gui_size * oversample).round();
++        let px_scale = ab_glyph::PxScale::from(
++            pixels_per_em * ab_font.height_unscaled() / units_per_em,
++        );
+         Some(Self {
+             bytes,
+             ab_font,
+             units_per_em,
+-            gui_size: 9.0,
+-            oversample: 4.0,
++            gui_size,
++            oversample,
++            px_scale,
+             run_cache: HashMap::new(),
+         })
+     }
+@@ -152,7 +162,7 @@ impl KhmerShaper {
+         self.run_cache.clear();
+     }
+ 
+-    /// Shapes a contiguous Khmer (or mixed Khmer + punctuation) run into
++    /// Shapes a contiguous Khmer (or mixed Khmer + combining) run into
+     /// OpenType GSUB/GPOS positioned glyph IDs in GUI pixel units.
+     pub fn shape_run(&mut self, text: &str) -> &[ShapedGlyph] {
+         if !self.run_cache.contains_key(text) {
+@@ -180,7 +190,8 @@ impl KhmerShaper {
+         let output = rustybuzz::shape(&face, &[], buffer);
+         let infos = output.glyph_infos();
+         let positions = output.glyph_positions();
+-        let scale = self.gui_size / self.units_per_em;
++        let effective_gui_size = (self.gui_size * self.oversample).round() / self.oversample;
++        let scale = effective_gui_size / self.units_per_em;
+ 
+         infos
+             .iter()
+@@ -195,59 +206,57 @@ impl KhmerShaper {
+             .collect()
+     }
+ 
+-    /// Rasterizes a shaped `GlyphId` into an RGBA8888 bitmap for the shared HUD atlas.
++    /// Rasterizes a shaped `GlyphId` using Nokor's native `text_intensity` (`[v; 4]`)
++    /// format and baseline math (`top = 7.0 + bounds.min.y / oversample`).
+     pub fn rasterize_glyph(
+         &self,
+         glyph_id: u16,
++        advance: f32,
+     ) -> Option<(crate::font::Glyph, Option<(u32, u32, Vec<u8>)>)> {
+         let gid = ab_glyph::GlyphId(glyph_id);
+-        let px_scale = ab_glyph::PxScale::from(self.gui_size * self.oversample);
+-        let scaled = self.ab_font.as_scaled(px_scale);
+-        let advance = scaled.h_advance(gid) / self.oversample;
+-
+-        let glyph = gid.with_scale_and_position(px_scale, ab_glyph::point(0.0, scaled.ascent()));
++        let empty = crate::font::Glyph {
++            rect: None,
++            left: 0.0,
++            top: 0.0,
++            right: 0.0,
++            bottom: 0.0,
++            advance,
++            offset: 1.0,
++        };
++        let glyph = gid.with_scale_and_position(self.px_scale, ab_glyph::point(0.0, 0.0));
+         let Some(outlined) = self.ab_font.outline_glyph(glyph) else {
+-            return Some((
+-                crate::font::Glyph {
+-                    rect: None,
+-                    left: 0.0,
+-                    top: 0.0,
+-                    right: 0.0,
+-                    bottom: 0.0,
+-                    advance,
+-                    offset: 1.0,
+-                },
+-                None,
+-            ));
++            return Some((empty, None));
+         };
+ 
+         let bounds = outlined.px_bounds();
+-        let w = (bounds.width().ceil() as u32).max(1);
+-        let h = (bounds.height().ceil() as u32).max(1);
++        let (w, h) = (bounds.width() as u32, bounds.height() as u32);
++        if w == 0 || h == 0 {
++            return Some((empty, None));
++        }
++
+         let mut rgba = vec![0u8; (w * h * 4) as usize];
+         outlined.draw(|x, y, cov| {
++            let v = if cov < 0.1 {
++                0
++            } else {
++                (cov.min(1.0) * 255.0).round() as u8
++            };
+             let idx = ((y * w + x) * 4) as usize;
+-            if idx + 3 < rgba.len() {
+-                rgba[idx] = 255;
+-                rgba[idx + 1] = 255;
+-                rgba[idx + 2] = 255;
+-                rgba[idx + 3] = (cov.clamp(0.0, 1.0) * 255.0).round() as u8;
++            if let Some(px) = rgba.get_mut(idx..idx + 4) {
++                px.copy_from_slice(&[v; 4]);
+             }
+         });
+ 
+-        let baseline_y = 7.0;
+-        let left = bounds.min.x / self.oversample;
+-        let top = baseline_y + (bounds.min.y - scaled.ascent()) / self.oversample;
+-        let right = left + (w as f32) / self.oversample;
+-        let bottom = top + (h as f32) / self.oversample;
+-
++        let os = self.oversample;
++        let left = bounds.min.x / os;
++        let top = 7.0 + bounds.min.y / os;
+         Some((
+             crate::font::Glyph {
+                 rect: None,
+                 left,
+                 top,
+-                right,
+-                bottom,
++                right: left + (w as f32) / os,
++                bottom: top + (h as f32) / os,
+                 advance,
+                 offset: 1.0,
+             },
+diff --git a/crates/nokor-client-render/src/title_edition.rs b/crates/nokor-client-render/src/title_edition.rs
+index c344a6f..af21a89 100644
+--- a/crates/nokor-client-render/src/title_edition.rs
++++ b/crates/nokor-client-render/src/title_edition.rs
+@@ -15,6 +15,9 @@ use std::ops::Range;
+ 
+ /// The atlas sprite.
+ pub const SPRITE: &str = "gui/title/edition";
++
++/// The classic title logo sprite.
++pub const TITLE_SPRITE: &str = "gui/title/minecraft";
+ const WIDTH: usize = 512;
+ const HEIGHT: usize = 64;
+ /// FNV-1a over the size and RGBA pixels of 26.3's edition.png.
+@@ -338,6 +341,263 @@ fn compose(pixels: &[u8]) -> Vec<u8> {
+     out
+ }
+ 
++
++const LOGO_W: usize = 512;
++const LOGO_H: usize = 128;
++const LOGO_GLYPH_W: usize = 7;
++const LOGO_GLYPH_H: usize = 11;
++const LOGO_SCALE: usize = 4;
++const LOGO_EXTRUSION: usize = 9;
++const LOGO_OUTLINE: isize = 3;
++
++fn logo_glyph_rows(ch: char) -> [&'static str; LOGO_GLYPH_H] {
++    match ch {
++        'N' => [
++            "##...##",
++            "###..##",
++            "###..##",
++            "####.##",
++            "##.####",
++            "##..###",
++            "##..###",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++        ],
++        'O' => [
++            ".#####.",
++            "#######",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "#######",
++            ".#####.",
++        ],
++        'K' => [
++            "##...##",
++            "##..##.",
++            "##.##..",
++            "####...",
++            "###....",
++            "###....",
++            "####...",
++            "##.##..",
++            "##..##.",
++            "##...##",
++            "##...##",
++        ],
++        'R' => [
++            "######.",
++            "#######",
++            "##...##",
++            "##...##",
++            "##...##",
++            "#######",
++            "######.",
++            "##..##.",
++            "##...##",
++            "##...##",
++            "##...##",
++        ],
++        'L' => [
++            "##.....",
++            "##.....",
++            "##.....",
++            "##.....",
++            "##.....",
++            "##.....",
++            "##.....",
++            "##.....",
++            "##.....",
++            "#######",
++            "#######",
++        ],
++        'A' => [
++            ".#####.",
++            "#######",
++            "##...##",
++            "##...##",
++            "##...##",
++            "#######",
++            "#######",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++        ],
++        'U' => [
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "#######",
++            ".#####.",
++        ],
++        'C' => [
++            ".#####.",
++            "#######",
++            "##...##",
++            "##.....",
++            "##.....",
++            "##.....",
++            "##.....",
++            "##.....",
++            "##...##",
++            "#######",
++            ".#####.",
++        ],
++        'H' => [
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "#######",
++            "#######",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++            "##...##",
++        ],
++        'E' => [
++            "#######",
++            "#######",
++            "##.....",
++            "##.....",
++            "######.",
++            "######.",
++            "##.....",
++            "##.....",
++            "##.....",
++            "#######",
++            "#######",
++        ],
++        _ => ["......."; LOGO_GLYPH_H],
 +    }
-+    total
 +}
 +
-+/// One shaped glyph emitted by `rustybuzz`, scaled into Minecraft GUI pixels.
-+#[derive(Clone, Copy, Debug)]
-+pub struct ShapedGlyph {
-+    pub glyph_id: u16,
-+    pub x_advance: f32,
-+    pub x_offset: f32,
-+    pub y_offset: f32,
-+    /// Byte offset in the shaped input run where this glyph's cluster starts.
-+    pub cluster_byte: u32,
-+}
-+
-+/// Holds the Khmer fallback TrueType font bytes and rasterizer metadata.
-+pub struct KhmerShaper {
-+    bytes: Vec<u8>,
-+    ab_font: ab_glyph::FontVec,
-+    units_per_em: f32,
-+    gui_size: f32,
-+    oversample: f32,
-+    run_cache: HashMap<String, Vec<ShapedGlyph>>,
-+}
-+
-+const BUNDLED_KHMER_TTF: &[u8] =
-+    include_bytes!("../../nokor-client/assets/nokor/font/NotoSansKhmer-Regular.ttf");
-+
-+impl KhmerShaper {
-+    const FONT_PATHS: [&'static str; 3] = [
-+        "assets/nokor/font/NotoSansKhmer-Regular.ttf",
-+        "assets/minecraft/font/NotoSansKhmer-Regular.ttf",
-+        "assets/nokor/font/khmer.ttf",
++/// Builds a transparent-background, 3D stone-bevel "NOKOR LAUNCHER" title banner
++/// (`512x128` RGBA) matching Minecraft's classic `44/64` top-slice geometry.
++pub fn nokor_launcher_logo() -> (u32, u32, Vec<u8>) {
++    let letters: [char; 13] = [
++        'N', 'O', 'K', 'O', 'R', 'L', 'A', 'U', 'N', 'C', 'H', 'E', 'R',
 +    ];
++    let letter_px = LOGO_GLYPH_W * LOGO_SCALE;
++    let letter_gap = 6usize;
++    let word_gap = 14usize;
++    let total_w = letters.len() * letter_px + 11 * letter_gap + word_gap;
++    let start_x = (LOGO_W - total_w) / 2;
++    let face_top = 14usize;
 +
-+    /// Attempts to load `NotoSansKhmer-Regular.ttf` from the active `ResourceSource`,
-+    /// falling back to the bundled font compiled into `nokor-client-render`.
-+    pub fn load(source: &ResourceSource) -> Option<Self> {
-+        for path in Self::FONT_PATHS {
-+            if let Ok(bytes) = source.read(path)
-+                && let Some(shaper) = Self::from_bytes(bytes)
-+            {
-+                return Some(shaper);
++    let mut face = vec![false; LOGO_W * LOGO_H];
++    let mut cursor_x = start_x;
++    for (idx, &ch) in letters.iter().enumerate() {
++        let rows = logo_glyph_rows(ch);
++        for (ry, row) in rows.iter().enumerate() {
++            for (rx, byte) in row.bytes().enumerate() {
++                if byte == b'#' {
++                    for sy in 0..LOGO_SCALE {
++                        for sx in 0..LOGO_SCALE {
++                            let px = cursor_x + rx * LOGO_SCALE + sx;
++                            let py = face_top + ry * LOGO_SCALE + sy;
++                            if px < LOGO_W && py < LOGO_H {
++                                face[py * LOGO_W + px] = true;
++                            }
++                        }
++                    }
++                }
 +            }
 +        }
-+        Self::from_bytes(BUNDLED_KHMER_TTF.to_vec())
++        cursor_x += letter_px + if idx == 4 { word_gap } else { letter_gap };
 +    }
 +
-+    pub fn from_bytes(bytes: Vec<u8>) -> Option<Self> {
-+        let face = Face::from_slice(&bytes, 0)?;
-+        let units_per_em = face.units_per_em().max(1) as f32;
-+        let ab_font = ab_glyph::FontVec::try_from_vec(bytes.clone()).ok()?;
-+        Some(Self {
-+            bytes,
-+            ab_font,
-+            units_per_em,
-+            gui_size: 9.0,
-+            oversample: 4.0,
-+            run_cache: HashMap::new(),
-+        })
-+    }
++    let at = |grid: &[bool], x: isize, y: isize| -> bool {
++        (0..LOGO_W as isize).contains(&x)
++            && (0..LOGO_H as isize).contains(&y)
++            && grid[y as usize * LOGO_W + x as usize]
++    };
 +
-+    pub fn clear_cache(&mut self) {
-+        self.run_cache.clear();
-+    }
-+
-+    /// Shapes a contiguous Khmer (or mixed Khmer + punctuation) run into
-+    /// OpenType GSUB/GPOS positioned glyph IDs in GUI pixel units.
-+    pub fn shape_run(&mut self, text: &str) -> &[ShapedGlyph] {
-+        if !self.run_cache.contains_key(text) {
-+            let shaped = self.compute_shaped_run(text);
-+            self.run_cache.insert(text.to_owned(), shaped);
++    let mut body = face.clone();
++    for y in 0..LOGO_H {
++        for x in 0..LOGO_W {
++            let (xi, yi) = (x as isize, y as isize);
++            body[y * LOGO_W + x] |=
++                (1..=LOGO_EXTRUSION as isize).any(|k| at(&face, xi, yi - k));
 +        }
-+        self.run_cache.get(text).map(Vec::as_slice).unwrap_or(&[])
 +    }
 +
-+    fn compute_shaped_run(&self, text: &str) -> Vec<ShapedGlyph> {
-+        let Some(face) = Face::from_slice(&self.bytes, 0) else {
-+            return Vec::new();
-+        };
++    let highlight: Rgba = [234, 228, 224, 255];
++    let face_light: Rgba = [210, 202, 198, 255];
++    let face_mid: Rgba = [194, 186, 182, 255];
++    let face_crack: Rgba = [166, 158, 155, 255];
++    let rim: Rgba = [148, 141, 138, 255];
++    let extrusion: Rgba = [64, 59, 57, 255];
++    let edge: Rgba = [44, 41, 40, 255];
++    let outline: Rgba = [0, 0, 0, 255];
++    let soft: Rgba = [0, 0, 0, 224];
 +
-+        let mut buffer = UnicodeBuffer::new();
-+        buffer.push_str(text);
-+        buffer.set_direction(Direction::LeftToRight);
-+        if let Ok(script) = Script::from_str("Khmr") {
-+            buffer.set_script(script);
++    let mut out = vec![0u8; LOGO_W * LOGO_H * 4];
++    let reach = LOGO_OUTLINE + 1;
++    for y in 0..LOGO_H {
++        for x in 0..LOGO_W {
++            let (xi, yi) = (x as isize, y as isize);
++            let colour = if at(&face, xi, yi) {
++                if !at(&face, xi, yi - 1) {
++                    highlight
++                } else if !at(&face, xi, yi + 1) {
++                    highlight
++                } else if !at(&face, xi - 1, yi) || !at(&face, xi + 1, yi) {
++                    rim
++                } else {
++                    let h = ((x.wrapping_mul(73856093)) ^ (y.wrapping_mul(19349663))) % 19;
++                    if h == 0 || (h == 1 && (y % 7 == 0)) {
++                        face_crack
++                    } else if y < face_top + (LOGO_GLYPH_H * LOGO_SCALE) / 2 {
++                        face_light
++                    } else {
++                        face_mid
++                    }
++                }
++            } else if at(&body, xi, yi) {
++                if at(&face, xi, yi - 1) {
++                    rim
++                } else if !at(&body, xi - 1, yi)
++                    || !at(&body, xi + 1, yi)
++                    || !at(&body, xi, yi + 1)
++                {
++                    edge
++                } else {
++                    extrusion
++                }
++            } else {
++                let distance = (-reach..=reach)
++                    .flat_map(|dy| (-reach..=reach).map(move |dx| (dx, dy)))
++                    .filter(|&(dx, dy)| at(&body, xi + dx, yi + dy))
++                    .map(|(dx, dy)| dx.abs().max(dy.abs()))
++                    .min();
++                match distance {
++                    Some(d) if d <= LOGO_OUTLINE => outline,
++                    Some(_) => soft,
++                    None => continue,
++                }
++            };
++            out[(y * LOGO_W + x) * 4..][..4].copy_from_slice(&colour);
 +        }
-+        if let Ok(lang) = rustybuzz::Language::from_str("km") {
-+            buffer.set_language(lang);
-+        }
-+
-+        let output = rustybuzz::shape(&face, &[], buffer);
-+        let infos = output.glyph_infos();
-+        let positions = output.glyph_positions();
-+        let scale = self.gui_size / self.units_per_em;
-+
-+        infos
-+            .iter()
-+            .zip(positions.iter())
-+            .map(|(info, pos)| ShapedGlyph {
-+                glyph_id: info.glyph_id as u16,
-+                x_advance: (pos.x_advance as f32) * scale,
-+                x_offset: (pos.x_offset as f32) * scale,
-+                y_offset: (pos.y_offset as f32) * scale,
-+                cluster_byte: info.cluster,
-+            })
-+            .collect()
 +    }
 +
-+    /// Rasterizes a shaped `GlyphId` into an RGBA8888 bitmap for the shared HUD atlas.
-+    pub fn rasterize_glyph(
-+        &self,
-+        glyph_id: u16,
-+    ) -> Option<(crate::font::Glyph, Option<(u32, u32, Vec<u8>)>)> {
-+        let gid = ab_glyph::GlyphId(glyph_id);
-+        let px_scale = ab_glyph::PxScale::from(self.gui_size * self.oversample);
-+        let scaled = self.ab_font.as_scaled(px_scale);
-+        let advance = scaled.h_advance(gid) / self.oversample;
-+
-+        let glyph = gid.with_scale_and_position(px_scale, ab_glyph::point(0.0, scaled.ascent()));
-+        let Some(outlined) = self.ab_font.outline_glyph(glyph) else {
-+            return Some((
-+                crate::font::Glyph {
-+                    rect: None,
-+                    left: 0.0,
-+                    top: 0.0,
-+                    right: 0.0,
-+                    bottom: 0.0,
-+                    advance,
-+                    offset: 1.0,
-+                },
-+                None,
-+            ));
-+        };
-+
-+        let bounds = outlined.px_bounds();
-+        let w = (bounds.width().ceil() as u32).max(1);
-+        let h = (bounds.height().ceil() as u32).max(1);
-+        let mut rgba = vec![0u8; (w * h * 4) as usize];
-+        outlined.draw(|x, y, cov| {
-+            let idx = ((y * w + x) * 4) as usize;
-+            if idx + 3 < rgba.len() {
-+                rgba[idx] = 255;
-+                rgba[idx + 1] = 255;
-+                rgba[idx + 2] = 255;
-+                rgba[idx + 3] = (cov.clamp(0.0, 1.0) * 255.0).round() as u8;
-+            }
-+        });
-+
-+        let baseline_y = 7.0;
-+        let left = bounds.min.x / self.oversample;
-+        let top = baseline_y + (bounds.min.y - scaled.ascent()) / self.oversample;
-+        let right = left + (w as f32) / self.oversample;
-+        let bottom = top + (h as f32) / self.oversample;
-+
-+        Some((
-+            crate::font::Glyph {
-+                rect: None,
-+                left,
-+                top,
-+                right,
-+                bottom,
-+                advance,
-+                offset: 1.0,
-+            },
-+            Some((w, h, rgba)),
-+        ))
-+    }
++    (LOGO_W as u32, LOGO_H as u32, out)
 +}
 +
-+#[cfg(test)]
-+mod tests {
-+    use super::*;
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -487,4 +747,23 @@ mod tests {
+         edited[3] ^= 1;
+         assert!(rust_edition(w, h, &edited).is_none());
+     }
 +
 +    #[test]
-+    fn khmer_syllable_clusters_stay_indivisible() {
-+        let word = "ខ្មែរ";
-+        let bounds = cluster_char_boundaries(word);
-+        assert_eq!(bounds, vec![0, 4, 5]);
-+        assert_eq!(prev_cluster_char(word, 5), 4);
-+        assert_eq!(prev_cluster_char(word, 4), 0);
-+        assert_eq!(next_cluster_char(word, 0), 4);
-+        assert_eq!(next_cluster_char(word, 4), 5);
-+    }
-+}
-diff --git a/crates/nokor-client-render/src/lib.rs b/crates/nokor-client-render/src/lib.rs
-index e8ab996..f161a92 100644
---- a/crates/nokor-client-render/src/lib.rs
-+++ b/crates/nokor-client-render/src/lib.rs
-@@ -55,6 +55,7 @@ pub mod fast_hash;
- pub mod fluid_render;
- pub mod fog;
- pub mod font;
-+pub mod khmer_shaper;
- pub mod fusion;
- pub mod gfx;
- pub mod gpu_drivers;
-diff --git a/crates/nokor-client-render/src/screen_draw.rs b/crates/nokor-client-render/src/screen_draw.rs
-index 20f57a0..baa709b 100644
---- a/crates/nokor-client-render/src/screen_draw.rs
-+++ b/crates/nokor-client-render/src/screen_draw.rs
-@@ -757,7 +757,11 @@ impl TextField {
-         if self.highlight != self.cursor {
-             return self.insert_text(m, "");
-         }
--        let pos = (self.cursor as isize + dir).clamp(0, chars(&self.value) as isize) as usize;
-+        let pos = if dir > 0 && crate::khmer_shaper::has_khmer(&self.value) {
-+            crate::khmer_shaper::next_cluster_char(&self.value, self.cursor)
-+        } else {
-+            (self.cursor as isize + dir).clamp(0, chars(&self.value) as isize) as usize
++    fn nokor_launcher_logo_fits_top_slice_with_transparent_margins() {
++        let (w, h, pixels) = nokor_launcher_logo();
++        assert_eq!((w, h), (512, 128));
++        assert_eq!(pixels.len(), 512 * 128 * 4);
++        // Bottom 40 rows (below the 44/64 visible title slice = row 88) stay transparent.
++        assert!(pixels[512 * 88 * 4..].chunks_exact(4).all(|p| p[3] == 0));
++        // Transparent corners outside the banner outline.
++        assert_eq!(&pixels[0..4], &[0, 0, 0, 0]);
++        assert_eq!(&pixels[(512 - 1) * 4..512 * 4], &[0, 0, 0, 0]);
++        // Non-empty stone letter faces span across both words.
++        let has_opaque_in_col = |x: usize| {
++            (0..88).any(|y| pixels[(y * 512 + x) * 4 + 3] == 255)
 +        };
-         let (start, end) = (pos.min(self.cursor), pos.max(self.cursor));
-         if start == end {
-             return false;
-@@ -839,6 +843,12 @@ impl TextField {
-                 let dir = if key == K::ArrowRight { 1 } else { -1 };
-                 let to = if ctrl {
-                     self.word_position(dir, self.cursor)
-+                } else if crate::khmer_shaper::has_khmer(&self.value) {
-+                    if dir > 0 {
-+                        crate::khmer_shaper::next_cluster_char(&self.value, self.cursor)
-+                    } else {
-+                        crate::khmer_shaper::prev_cluster_char(&self.value, self.cursor)
-+                    }
-                 } else {
-                     (self.cursor as isize + dir).clamp(0, len as isize) as usize
-                 };
++        assert!(has_opaque_in_col(60));
++        assert!(has_opaque_in_col(256));
++        assert!(has_opaque_in_col(450));
++    }
+ }
+diff --git a/crates/nokor-client/src/android_control_ui.rs b/crates/nokor-client/src/android_control_ui.rs
+index d6dacc4..241e856 100644
+--- a/crates/nokor-client/src/android_control_ui.rs
++++ b/crates/nokor-client/src/android_control_ui.rs
+@@ -980,7 +980,11 @@ impl TouchUi {
+                 56.,
+             );
+         }
+-        if menu && !self.goy_mode && crate::android_controls::current_hud_opacity_scale() > 0.01 {
++        if menu
++            && !self.goy_mode
++            && self.virtual_mouse_available
++            && crate::android_controls::current_hud_opacity_scale() > 0.01
++        {
+             button(b, a, "Back", b.width - 53.0, 3.0, 50.0);
+             if self.virtual_mouse {
+                 let [lmb, rmb] = mouse_button_rects(b.width, b.height);
+@@ -989,7 +993,11 @@ impl TouchUi {
+             }
+         }
+         if !self.expanded {
+-            if !self.goy_mode && crate::android_controls::current_hud_opacity_scale() > 0.01 {
++            if !menu
++                && !self.goy_mode
++                && self.virtual_mouse_available
++                && crate::android_controls::current_hud_opacity_scale() > 0.01
++            {
+                 button(
+                     b,
+                     a,
+@@ -8376,6 +8384,7 @@ mod tests {
+             // As the game has it with the hub shown: the "H" first, the "..." beside it.
+             let mut ui = TouchUi {
+                 hub_visible: true,
++                virtual_mouse_available: true,
+                 ..Default::default()
+             };
+             // The "...": drawn clear of the strips and hit as `Game::android_aux_touch` tests a
+diff --git a/packaging/android/java/io/github/juanluci/nokor/DisplayPreferences.java b/packaging/android/java/io/github/juanluci/nokor/DisplayPreferences.java
+index 4fb6d99..d7a41be 100644
+--- a/packaging/android/java/io/github/juanluci/nokor/DisplayPreferences.java
++++ b/packaging/android/java/io/github/juanluci/nokor/DisplayPreferences.java
+@@ -163,6 +163,7 @@ final class DisplayPreferences {
+             else attrs.flags |= WindowManager.LayoutParams.FLAG_DIM_BEHIND;
+             window.setAttributes(attrs);
+         }
++        activity.hideSystemBars();
+         activity.reportCutout(Math.max(0, safe[0] - area.left), Math.max(0, safe[1] - area.top),
+                 Math.max(0, safe[2] - (width - area.right)),
+                 Math.max(0, safe[3] - (height - area.bottom)));
+diff --git a/packaging/android/java/io/github/juanluci/nokor/NokorActivity.java b/packaging/android/java/io/github/juanluci/nokor/NokorActivity.java
+index abba591..d89ded3 100644
+--- a/packaging/android/java/io/github/juanluci/nokor/NokorActivity.java
++++ b/packaging/android/java/io/github/juanluci/nokor/NokorActivity.java
+@@ -209,7 +209,13 @@ public class NokorActivity extends NativeActivity {
+         // Made here, on the UI thread: the game reads and writes it from its own.
+         clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+         // As games do: watching, a controller or a benchmark can go minutes without a touch.
+-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
++        getWindow().addFlags(
++                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
++                        | WindowManager.LayoutParams.FLAG_FULLSCREEN
++                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
++        if (Build.VERSION.SDK_INT >= 30) {
++            getWindow().setDecorFitsSystemWindows(false);
++        }
+         // A NativeActivity's window counts as drawn at once, so the system's starting window (the
+         // app icon) went and the screen behind showed until the game's first frame: the window
+         // is held back until the game says it has drawn, or ten seconds at most.
+@@ -248,6 +254,7 @@ public class NokorActivity extends NativeActivity {
+                                 // after the keyboard went: home sat beside the chat's keys.
+                                 if (insets.isVisible(WindowInsets.Type.navigationBars())
+                                         || insets.isVisible(WindowInsets.Type.statusBars())) {
++                                    hideSystemBars();
+                                     view.post(new Runnable() {
+                                         @Override
+                                         public void run() {
+@@ -255,6 +262,13 @@ public class NokorActivity extends NativeActivity {
+                                         }
+                                     });
+                                 }
++                            } else {
++                                view.post(new Runnable() {
++                                    @Override
++                                    public void run() {
++                                        hideSystemBars();
++                                    }
++                                });
+                             }
+                             return view.onApplyWindowInsets(insets);
+                         }
+@@ -279,9 +293,16 @@ public class NokorActivity extends NativeActivity {
+         runOnUiThread(() -> displayPreferences.set(cutout, orientations, rotation, width, height));
+     }
+ 
++    @Override
++    protected void onStart() {
++        super.onStart();
++        hideSystemBars();
++    }
++
+     @Override
+     protected void onResume() {
+         super.onResume();
++        hideSystemBars();
+         displayPreferences.listen(true);
+         displayPreferences.layout();
+     }
+@@ -1080,11 +1101,16 @@ public class NokorActivity extends NativeActivity {
+     }
+ 
+     @SuppressWarnings("deprecation")
+-    private void hideSystemBars() {
++    void hideSystemBars() {
++        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+         if (Build.VERSION.SDK_INT >= 30) {
++            getWindow().setDecorFitsSystemWindows(false);
+             WindowInsetsController controller = getWindow().getInsetsController();
++            if (controller == null) {
++                controller = getWindow().getDecorView().getWindowInsetsController();
++            }
+             if (controller != null) {
+-                controller.hide(WindowInsets.Type.systemBars());
++                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                 controller.setSystemBarsBehavior(
+                         WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+             }
+diff --git a/packaging/android/res/values-v28/themes.xml b/packaging/android/res/values-v28/themes.xml
+new file mode 100644
+index 0000000..37d7a18
+--- /dev/null
++++ b/packaging/android/res/values-v28/themes.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <style name="Nokor.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
++        <item name="android:windowNoTitle">true</item>
++        <item name="android:windowFullscreen">true</item>
++        <item name="android:windowContentOverlay">@null</item>
++        <item name="android:statusBarColor">@android:color/transparent</item>
++        <item name="android:navigationBarColor">@android:color/transparent</item>
++        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
++    </style>
++</resources>
+diff --git a/packaging/android/res/values-v31/themes.xml b/packaging/android/res/values-v31/themes.xml
+index 72c2098..5226b4c 100644
+--- a/packaging/android/res/values-v31/themes.xml
++++ b/packaging/android/res/values-v31/themes.xml
+@@ -1,8 +1,13 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <!-- Android 12 and up: the starting window, which NokorActivity keeps until the game's
+-         first frame, shows the app's icon on the game's dark background. -->
++    <!-- Android 12 and up: keep immersive fullscreen + splash dark background. -->
+     <style name="Nokor.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
++        <item name="android:windowNoTitle">true</item>
++        <item name="android:windowFullscreen">true</item>
++        <item name="android:windowContentOverlay">@null</item>
++        <item name="android:statusBarColor">@android:color/transparent</item>
++        <item name="android:navigationBarColor">@android:color/transparent</item>
++        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+         <item name="android:windowSplashScreenBackground">#FF16161C</item>
+         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+     </style>
+diff --git a/packaging/android/res/values/themes.xml b/packaging/android/res/values/themes.xml
+index f2a4a8f..1ce9a20 100644
+--- a/packaging/android/res/values/themes.xml
++++ b/packaging/android/res/values/themes.xml
+@@ -1,5 +1,11 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <!-- The game's window: black, without a title, over the whole screen. -->
+-    <style name="Nokor.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
++    <!-- The game's window: black, without a title, truly fullscreen with transparent system bars. -->
++    <style name="Nokor.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
++        <item name="android:windowNoTitle">true</item>
++        <item name="android:windowFullscreen">true</item>
++        <item name="android:windowContentOverlay">@null</item>
++        <item name="android:statusBarColor">@android:color/transparent</item>
++        <item name="android:navigationBarColor">@android:color/transparent</item>
++    </style>
+ </resources>

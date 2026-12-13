@@ -846,6 +846,9 @@ impl Font {
     }
     /// The first active provider's glyph, else the missing glyph.
     fn glyph_of(&self, id: &str, c: char) -> Glyph {
+        if matches!(c, '\u{200B}'..='\u{200D}') {
+            return Glyph::default();
+        }
         let mut cache = self.cache.borrow_mut();
         let Cache { sets, region, .. } = &mut *cache;
         // FontManager.getFontSetRaw: a font that doesn't exist draws every
@@ -1154,25 +1157,29 @@ impl Font {
                     offset: 1.0,
                     ..self.missing
                 }
-            } else if let Some((g, bitmap)) = shaper.rasterize_glyph(sg.glyph_id) {
-                let resolved = match bitmap {
+            } else if let Some((g, bitmap)) = shaper.rasterize_glyph(sg.glyph_id, sg.x_advance) {
+                match bitmap {
                     Some((w, h, rgba)) => {
                         if let Some((x, y)) = region.place(w, h, rgba, self.atlas, self.region) {
-                            Glyph {
+                            let resolved = Glyph {
                                 rect: Some(glyph_rect(x, y, w, h, self.atlas)),
                                 ..g
-                            }
+                            };
+                            shaped_glyphs.insert(sg.glyph_id, resolved);
+                            resolved
                         } else {
                             self.missing
                         }
                     }
-                    None => g,
-                };
-                shaped_glyphs.insert(sg.glyph_id, resolved);
-                resolved
+                    None => {
+                        shaped_glyphs.insert(sg.glyph_id, g);
+                        g
+                    }
+                }
             } else {
                 self.missing
             };
+            glyph.advance = sg.x_advance;
             glyph.top -= sg.y_offset;
             glyph.bottom -= sg.y_offset;
             out.push(PositionedGlyph {
@@ -1202,7 +1209,12 @@ impl Font {
                 if let Some(shaped) = self.shape_khmer_run(&run) {
                     let bold = style.is_bold();
                     for pg in shaped {
-                        total += pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
+                        total += pg.x_advance
+                            + if bold && pg.x_advance > 0.0 {
+                                pg.glyph.offset
+                            } else {
+                                0.0
+                            };
                     }
                     continue;
                 }

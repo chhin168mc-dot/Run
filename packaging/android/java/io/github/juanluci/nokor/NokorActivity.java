@@ -209,7 +209,13 @@ public class NokorActivity extends NativeActivity {
         // Made here, on the UI thread: the game reads and writes it from its own.
         clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         // As games do: watching, a controller or a benchmark can go minutes without a touch.
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().addFlags(
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                        | WindowManager.LayoutParams.FLAG_FULLSCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+        }
         // A NativeActivity's window counts as drawn at once, so the system's starting window (the
         // app icon) went and the screen behind showed until the game's first frame: the window
         // is held back until the game says it has drawn, or ten seconds at most.
@@ -248,6 +254,7 @@ public class NokorActivity extends NativeActivity {
                                 // after the keyboard went: home sat beside the chat's keys.
                                 if (insets.isVisible(WindowInsets.Type.navigationBars())
                                         || insets.isVisible(WindowInsets.Type.statusBars())) {
+                                    hideSystemBars();
                                     view.post(new Runnable() {
                                         @Override
                                         public void run() {
@@ -255,6 +262,13 @@ public class NokorActivity extends NativeActivity {
                                         }
                                     });
                                 }
+                            } else {
+                                view.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        hideSystemBars();
+                                    }
+                                });
                             }
                             return view.onApplyWindowInsets(insets);
                         }
@@ -280,8 +294,15 @@ public class NokorActivity extends NativeActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        hideSystemBars();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        hideSystemBars();
         displayPreferences.listen(true);
         displayPreferences.layout();
     }
@@ -1080,11 +1101,16 @@ public class NokorActivity extends NativeActivity {
     }
 
     @SuppressWarnings("deprecation")
-    private void hideSystemBars() {
+    void hideSystemBars() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
             WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller == null) {
+                controller = getWindow().getDecorView().getWindowInsetsController();
+            }
             if (controller != null) {
-                controller.hide(WindowInsets.Type.systemBars());
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
                 controller.setSystemBarsBehavior(
                         WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             }

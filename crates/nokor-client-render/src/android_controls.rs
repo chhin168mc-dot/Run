@@ -789,7 +789,9 @@ impl TouchControls {
                     Control::Jump => "ui/jump",
                     Control::Sneak => "ui/sneak",
                     Control::Pause => "ui/pause_icon",
-                    Control::Chat | Control::Debug | Control::Perspective => "gui",
+                    Control::Chat => "ui/chat_icon",
+                    Control::Debug => "ui/debug_icon",
+                    Control::Perspective => "ui/perspective_icon",
                     Control::Inventory => "ui/more-dots",
                     Control::Settings => "ui/gear",
                     Control::Offhand | Control::Shield => "ui/joystick_knob",
@@ -797,11 +799,6 @@ impl TouchControls {
                 };
                 let bounds = [x, y, size, size];
                 match control {
-                    Control::Chat => region(b, a, "gui", [200.0, 82.0, 18.0, 18.0], bounds, color),
-                    Control::Debug => region(b, a, "gui", [236.0, 82.0, 18.0, 18.0], bounds, color),
-                    Control::Perspective => {
-                        region(b, a, "gui", [236.0, 46.0, 18.0, 18.0], bounds, color)
-                    }
                     Control::Offhand | Control::Shield => {
                         let label = if control == Control::Offhand {
                             "Swap"
@@ -820,8 +817,11 @@ impl TouchControls {
                             color,
                         );
                     }
-                    Control::Pause | Control::Settings => {
-                        // The same square frame as Chat, sampled without its speech glyph.
+                    Control::Pause
+                    | Control::Settings
+                    | Control::Chat
+                    | Control::Debug
+                    | Control::Perspective => {
                         menu_frame(b, a, bounds, color);
                         fitted_sprite(
                             b,
@@ -1673,15 +1673,6 @@ pub fn draw_single_mcpe_control(
         Control::Move => "ui/joystick_frame",
     };
     match control {
-        Control::Chat if a.sprites.contains_key("gui/bedrock/gui") => {
-            region(b, a, "gui", [200.0, 82.0, 18.0, 18.0], bounds, color)
-        }
-        Control::Debug if a.sprites.contains_key("gui/bedrock/gui") => {
-            region(b, a, "gui", [236.0, 82.0, 18.0, 18.0], bounds, color)
-        }
-        Control::Perspective if a.sprites.contains_key("gui/bedrock/gui") => {
-            region(b, a, "gui", [236.0, 46.0, 18.0, 18.0], bounds, color)
-        }
         Control::Offhand | Control::Shield => {
             let label = if control == Control::Offhand {
                 "Swap"
@@ -1700,7 +1691,11 @@ pub fn draw_single_mcpe_control(
                 color,
             );
         }
-        Control::Pause | Control::Settings => {
+        Control::Pause
+        | Control::Settings
+        | Control::Chat
+        | Control::Debug
+        | Control::Perspective => {
             menu_frame(b, a, bounds, color);
             fitted_sprite(
                 b,
@@ -1923,6 +1918,18 @@ fn fitted_sprite(b: &mut HudBatch, a: &HudAtlas, name: &str, [x, y, w, h]: [f32;
         } else if name.contains("pause") {
             b.fill(a, cx - u * 1.8, cy - u * 2.2, u * 1.2, u * 4.4, fg);
             b.fill(a, cx + u * 0.6, cy - u * 2.2, u * 1.2, u * 4.4, fg);
+        } else if name.contains("chat") {
+            b.fill(a, cx - u * 2.4, cy - u * 2.0, u * 4.8, u * 3.4, fg);
+            b.fill(a, cx - u * 1.4, cy + u * 1.4, u * 1.4, u * 1.0, fg);
+            b.fill(a, cx - u * 1.5, cy - u * 0.8, u * 3.0, u * 0.6, bg);
+        } else if name.contains("debug") {
+            b.fill(a, cx - u * 1.8, cy - u * 1.4, u * 3.6, u * 3.0, fg);
+            b.fill(a, cx - u * 1.2, cy - u * 2.4, u * 0.7, u * 1.0, fg);
+            b.fill(a, cx + u * 0.5, cy - u * 2.4, u * 0.7, u * 1.0, fg);
+        } else if name.contains("perspective") {
+            b.fill(a, cx - u * 2.4, cy - u * 1.4, u * 4.8, u * 3.2, fg);
+            b.fill(a, cx - u * 1.1, cy - u * 2.2, u * 2.2, u * 0.8, fg);
+            b.fill(a, cx - u * 0.9, cy - u * 0.6, u * 1.8, u * 1.6, bg);
         } else {
             b.fill(a, cx - u * 1.6, cy - u * 1.6, u * 3.2, u * 3.2, fg);
         }

@@ -1,15 +1,8 @@
 //! OpenType Khmer script shaping (`rustybuzz`) and grapheme-cluster
 //! boundary helpers for Nokor.
-//!
-//! Why this exists: Vanilla Minecraft's per-character `ab_glyph` / `unihex`
-//! lookup draws Khmer scalars independently, turning `ខ្មែរ` into `ខ្ ែរ`
-//! (broken Coeng `U+17D2`, un-reordered pre-base vowel `ែ`, and unanchored
-//! subscript/diacritic marks). Routing Khmer runs through `rustybuzz` with
-//! `NotoSansKhmer-Regular.ttf` performs full OpenType GSUB/GPOS shaping on
-//! Desktop and Android without C/NDK HarfBuzz build dependencies.
 
 use crate::resource_source::ResourceSource;
-use ab_glyph::{Font as _, ScaleFont as _};
+use ab_glyph::Font as _;
 use rustybuzz::{Direction, Face, Script, UnicodeBuffer};
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -26,10 +19,14 @@ pub fn has_khmer(s: &str) -> bool {
     s.chars().any(is_khmer_char)
 }
 
-/// Returns `true` if `c` is a Khmer combining mark or Coeng subscript trigger.
+/// Returns `true` if `c` is a Khmer combining mark, Coeng subscript trigger,
+/// or zero-width joiner/space used inside Khmer syllable runs.
 #[inline]
 pub fn is_khmer_combining(c: char) -> bool {
-    matches!(c, '\u{17B6}'..='\u{17D3}' | '\u{17DD}')
+    matches!(
+        c,
+        '\u{17B6}'..='\u{17D3}' | '\u{17DD}' | '\u{200B}'..='\u{200D}'
+    )
 }
 
 /// Returns safe cursor / wrap boundaries in **char indices** (from `0` to `s.chars().count()`).
@@ -108,6 +105,7 @@ pub struct KhmerShaper {
     units_per_em: f32,
     gui_size: f32,
     oversample: f32,
+    px_scale: ab_glyph::PxScale,
     run_cache: HashMap<String, Vec<ShapedGlyph>>,
 }
 
@@ -138,12 +136,24 @@ impl KhmerShaper {
         let face = Face::from_slice(&bytes, 0)?;
         let units_per_em = face.units_per_em().max(1) as f32;
         let ab_font = ab_glyph::FontVec::try_from_vec(bytes.clone()).ok()?;
+        // 13.5 GUI px gives Khmer consonant bodies ~7.3px height (matching Minecraft's
+        // bitmap cap height and slightly larger for clear subscript/vowel legibility).
+        let gui_size = 13.5f32;
+        let oversample = 4.0f32;
+        // Match Nokor's TrueType::load_true_type: ab_glyph scales by height_unscaled,
+        // whereas HarfBuzz/rustybuzz positions in units_per_em. Scaling by
+        // height_unscaled / units_per_em locks rasterized glyphs 1:1 to GSUB/GPOS advances.
+        let pixels_per_em = (gui_size * oversample).round();
+        let px_scale = ab_glyph::PxScale::from(
+            pixels_per_em * ab_font.height_unscaled() / units_per_em,
+        );
         Some(Self {
             bytes,
             ab_font,
             units_per_em,
-            gui_size: 9.0,
-            oversample: 4.0,
+            gui_size,
+            oversample,
+            px_scale,
             run_cache: HashMap::new(),
         })
     }
@@ -152,7 +162,7 @@ impl KhmerShaper {
         self.run_cache.clear();
     }
 
-    /// Shapes a contiguous Khmer (or mixed Khmer + punctuation) run into
+    /// Shapes a contiguous Khmer (or mixed Khmer + combining) run into
     /// OpenType GSUB/GPOS positioned glyph IDs in GUI pixel units.
     pub fn shape_run(&mut self, text: &str) -> &[ShapedGlyph] {
         if !self.run_cache.contains_key(text) {
@@ -180,7 +190,8 @@ impl KhmerShaper {
         let output = rustybuzz::shape(&face, &[], buffer);
         let infos = output.glyph_infos();
         let positions = output.glyph_positions();
-        let scale = self.gui_size / self.units_per_em;
+        let effective_gui_size = (self.gui_size * self.oversample).round() / self.oversample;
+        let scale = effective_gui_size / self.units_per_em;
 
         infos
             .iter()
@@ -195,59 +206,57 @@ impl KhmerShaper {
             .collect()
     }
 
-    /// Rasterizes a shaped `GlyphId` into an RGBA8888 bitmap for the shared HUD atlas.
+    /// Rasterizes a shaped `GlyphId` using Nokor's native `text_intensity` (`[v; 4]`)
+    /// format and baseline math (`top = 7.0 + bounds.min.y / oversample`).
     pub fn rasterize_glyph(
         &self,
         glyph_id: u16,
+        advance: f32,
     ) -> Option<(crate::font::Glyph, Option<(u32, u32, Vec<u8>)>)> {
         let gid = ab_glyph::GlyphId(glyph_id);
-        let px_scale = ab_glyph::PxScale::from(self.gui_size * self.oversample);
-        let scaled = self.ab_font.as_scaled(px_scale);
-        let advance = scaled.h_advance(gid) / self.oversample;
-
-        let glyph = gid.with_scale_and_position(px_scale, ab_glyph::point(0.0, scaled.ascent()));
+        let empty = crate::font::Glyph {
+            rect: None,
+            left: 0.0,
+            top: 0.0,
+            right: 0.0,
+            bottom: 0.0,
+            advance,
+            offset: 1.0,
+        };
+        let glyph = gid.with_scale_and_position(self.px_scale, ab_glyph::point(0.0, 0.0));
         let Some(outlined) = self.ab_font.outline_glyph(glyph) else {
-            return Some((
-                crate::font::Glyph {
-                    rect: None,
-                    left: 0.0,
-                    top: 0.0,
-                    right: 0.0,
-                    bottom: 0.0,
-                    advance,
-                    offset: 1.0,
-                },
-                None,
-            ));
+            return Some((empty, None));
         };
 
         let bounds = outlined.px_bounds();
-        let w = (bounds.width().ceil() as u32).max(1);
-        let h = (bounds.height().ceil() as u32).max(1);
+        let (w, h) = (bounds.width() as u32, bounds.height() as u32);
+        if w == 0 || h == 0 {
+            return Some((empty, None));
+        }
+
         let mut rgba = vec![0u8; (w * h * 4) as usize];
         outlined.draw(|x, y, cov| {
+            let v = if cov < 0.1 {
+                0
+            } else {
+                (cov.min(1.0) * 255.0).round() as u8
+            };
             let idx = ((y * w + x) * 4) as usize;
-            if idx + 3 < rgba.len() {
-                rgba[idx] = 255;
-                rgba[idx + 1] = 255;
-                rgba[idx + 2] = 255;
-                rgba[idx + 3] = (cov.clamp(0.0, 1.0) * 255.0).round() as u8;
+            if let Some(px) = rgba.get_mut(idx..idx + 4) {
+                px.copy_from_slice(&[v; 4]);
             }
         });
 
-        let baseline_y = 7.0;
-        let left = bounds.min.x / self.oversample;
-        let top = baseline_y + (bounds.min.y - scaled.ascent()) / self.oversample;
-        let right = left + (w as f32) / self.oversample;
-        let bottom = top + (h as f32) / self.oversample;
-
+        let os = self.oversample;
+        let left = bounds.min.x / os;
+        let top = 7.0 + bounds.min.y / os;
         Some((
             crate::font::Glyph {
                 rect: None,
                 left,
                 top,
-                right,
-                bottom,
+                right: left + (w as f32) / os,
+                bottom: top + (h as f32) / os,
                 advance,
                 offset: 1.0,
             },

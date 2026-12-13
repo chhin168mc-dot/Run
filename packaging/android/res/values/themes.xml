@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The game's window: black, without a title, over the whole screen. -->
-    <style name="Nokor.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+    <!-- The game's window: black, without a title, truly fullscreen with transparent system bars. -->
+    <style name="Nokor.Game" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

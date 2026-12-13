@@ -980,7 +980,11 @@ impl TouchUi {
                 56.,
             );
         }
-        if menu && !self.goy_mode && crate::android_controls::current_hud_opacity_scale() > 0.01 {
+        if menu
+            && !self.goy_mode
+            && self.virtual_mouse_available
+            && crate::android_controls::current_hud_opacity_scale() > 0.01
+        {
             button(b, a, "Back", b.width - 53.0, 3.0, 50.0);
             if self.virtual_mouse {
                 let [lmb, rmb] = mouse_button_rects(b.width, b.height);
@@ -989,7 +993,11 @@ impl TouchUi {
             }
         }
         if !self.expanded {
-            if !self.goy_mode && crate::android_controls::current_hud_opacity_scale() > 0.01 {
+            if !menu
+                && !self.goy_mode
+                && self.virtual_mouse_available
+                && crate::android_controls::current_hud_opacity_scale() > 0.01
+            {
                 button(
                     b,
                     a,
@@ -8376,6 +8384,7 @@ mod tests {
             // As the game has it with the hub shown: the "H" first, the "..." beside it.
             let mut ui = TouchUi {
                 hub_visible: true,
+                virtual_mouse_available: true,
                 ..Default::default()
             };
             // The "...": drawn clear of the strips and hit as `Game::android_aux_touch` tests a

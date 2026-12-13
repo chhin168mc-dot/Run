@@ -1,20 +1,37 @@
-Nokor (chhin168mc-dot/Run) - Khmer Script Support Bundle
-=======================================================
+Nokor Minecraft Client - Cumulative Khmer, Android Fullscreen, Bedrock Controls & NokorLauncher Bundle
+=======================================================================================================
 
-Fixes Khmer text rendering (`ខ្ ែរ` -> `ខ្មែរ`), OpenType GSUB/GPOS subscript &
-vowel shaping (`rustybuzz` + Noto Sans Khmer), cluster-safe line wrapping, and
-grapheme-cluster cursor/Delete handling.
+What is fixed in this bundle:
+1. Khmer OpenType Shaping & Typography (v2 Crisp & Scaled Fix):
+   - Locks ab_glyph PxScale to height_unscaled / units_per_em so Khmer base glyphs,
+     subscripts (ជើង), and vowels align 1:1 with rustybuzz GSUB/GPOS positions.
+   - Uses Nokor's native text_intensity [v; 4] coverage format and 13.5 GUI px size
+     for smooth, crisp Khmer text in Chat, Signs, Books, and Tooltips.
+   - Treats U+200B..=U+200D zero-width characters as zero-advance and keeps Khmer
+     syllable clusters indivisible on cursor navigation and line wrapping.
 
-Option 1 (Copy fixed files directly into your Run/ checkout):
-  Copy everything inside `Run-fixed-files/` into the root of your `Run/` repo.
-  (Includes `NotoSansKhmer-Regular.ttf` in `crates/nokor-client/assets/nokor/font/`.)
+2. Android Immersive Fullscreen (Hide Status Bar / Battery / Time / Signal):
+   - Updates themes.xml (base, values-v28 shortEdges cutout, values-v31) plus
+     NokorActivity.java & DisplayPreferences.java to enforce sticky transient immersive
+     fullscreen (WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE) on
+     launch, resume, insets changes, and cutout layout updates.
 
-Option 2 (Apply the unified Git patch + copy font asset):
-  1. Copy `Run-fixed-files/crates/nokor-client/assets/nokor/font/NotoSansKhmer-Regular.ttf`
-     into `crates/nokor-client/assets/nokor/font/NotoSansKhmer-Regular.ttf`
-  2. Run:
-       git apply --check khmer-support.patch
-       git apply khmer-support.patch
+3. Crisp Top 5 Touch Icons & Clean Bedrock Menus:
+   - Generates crisp pixel-art sprites for Chat, Debug, and Perspective alongside
+     Pause and Settings, and exempts nokor: and gui/bedrock/ sprites from mobile
+     atlas downscaling.
+   - Hides non-Bedrock menu overlay clutter (Back, LMB, RMB, and ...) unless
+     virtual mouse mode is explicitly enabled.
 
-Verify build & tests:
-  cargo test -p nokor-client-render khmer
+4. NokorLauncher Title Logo:
+   - Replaces the classic "MINECRAFT" title banner ("gui/title/minecraft") with a
+     transparent-background 3D stone-bevel "NOKOR LAUNCHER" title banner above
+     "RUST EDITION".
+
+How to apply to your Run repo (chhin168mc-dot/Run):
+Option A (recommended - overwrite all files):
+  Copy everything inside Run-fixed-files/ into the root of your Run/ repository,
+  replacing existing files.
+
+Option B (git patch if you are on current Run main):
+  git apply khmer-support.patch

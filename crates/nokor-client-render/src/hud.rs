@@ -261,6 +261,71 @@ fn android_utility_sprites(images: &[PackedImage]) -> Vec<PackedImage> {
             ));
         }
     }
+    const CHAT: [&str; 13] = [
+        ".............",
+        ".###########.",
+        "#############",
+        "##.........##",
+        "##.#######.##",
+        "##.........##",
+        "##.#####...##",
+        "##.........##",
+        "#############",
+        ".####...####.",
+        ".###.........",
+        ".##..........",
+        ".............",
+    ];
+    const DEBUG: [&str; 13] = [
+        "..#.......#..",
+        "...#.....#...",
+        "....#####....",
+        "..#########..",
+        "###.##.##.###",
+        "...#######...",
+        "#####.#.#####",
+        "...#######...",
+        "..##.###.##..",
+        ".#..#####..#.",
+        ".....###.....",
+        ".............",
+        ".............",
+    ];
+    const PERSPECTIVE: [&str; 13] = [
+        "....#####....",
+        "...#######...",
+        ".###########.",
+        "#############",
+        "####.###.####",
+        "###.##.##.###",
+        "###.#...#.###",
+        "###.##.##.###",
+        "####.###.####",
+        "#############",
+        "#############",
+        ".............",
+        ".............",
+    ];
+    for (sprite_name, rows) in [
+        ("gui/bedrock/ui/chat_icon", CHAT),
+        ("gui/bedrock/ui/debug_icon", DEBUG),
+        ("gui/bedrock/ui/perspective_icon", PERSPECTIVE),
+    ] {
+        if images.iter().any(|i| i.0 == sprite_name) {
+            continue;
+        }
+        let mut pixels = Vec::with_capacity(13 * 13 * 4);
+        for row in rows {
+            for px in row.bytes() {
+                if px == b'#' {
+                    pixels.extend_from_slice(&[0, 0, 0, 255]);
+                } else {
+                    pixels.extend_from_slice(&[0, 0, 0, 0]);
+                }
+            }
+        }
+        out.push((sprite_name.into(), 13, 13, pixels));
+    }
     out
 }
 
@@ -1589,6 +1654,8 @@ impl HudAtlas {
                     let shrinkable = |name: &str, w: u32, h: u32, len: usize, class: u8| {
                         !(name.contains("font/")
                             || name.starts_with("nokor/")
+                            || name.starts_with("nokor:")
+                            || name.starts_with("gui/bedrock/")
                             || w.max(h) <= SMALLEST_SHRUNK_SIDE
                             || len < (w as usize * h as usize * 4))
                             && class_of(name, w, h) == class
@@ -2075,6 +2142,16 @@ impl HudAtlas {
                 crate::title_edition::rust_edition(edition.1, edition.2, &edition.3)
         {
             edition.3 = pixels;
+        }
+        // Replace the classic "MINECRAFT" title logo with "NokorLauncher".
+        if let Some(logo) = images
+            .iter_mut()
+            .find(|i| i.0 == crate::title_edition::TITLE_SPRITE)
+        {
+            let (w, h, pixels) = crate::title_edition::nokor_launcher_logo();
+            logo.1 = w;
+            logo.2 = h;
+            logo.3 = pixels;
         }
         images.push(("nokor/white".into(), 4, 4, vec![255; 64]));
         // The main menu's Mods button, unless a pack brought its own icon.
@@ -2976,7 +3053,7 @@ impl HudBatch {
                     for (gi, pg) in shaped.into_iter().enumerate() {
                         let first = (start == 0 && gi == 0) || world && previous != Some(style);
                         previous = Some(style);
-                        let adv = pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
+                        let adv = pg.x_advance + if bold && pg.x_advance > 0.0 { pg.glyph.offset } else { 0.0 };
                         glyphs.push((
                             cursor + pg.x_offset,
                             pg.glyph,

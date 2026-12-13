@@ -15,6 +15,9 @@ use std::ops::Range;
 
 /// The atlas sprite.
 pub const SPRITE: &str = "gui/title/edition";
+
+/// The classic title logo sprite.
+pub const TITLE_SPRITE: &str = "gui/title/minecraft";
 const WIDTH: usize = 512;
 const HEIGHT: usize = 64;
 /// FNV-1a over the size and RGBA pixels of 26.3's edition.png.
@@ -338,6 +341,263 @@ fn compose(pixels: &[u8]) -> Vec<u8> {
     out
 }
 
+
+const LOGO_W: usize = 512;
+const LOGO_H: usize = 128;
+const LOGO_GLYPH_W: usize = 7;
+const LOGO_GLYPH_H: usize = 11;
+const LOGO_SCALE: usize = 4;
+const LOGO_EXTRUSION: usize = 9;
+const LOGO_OUTLINE: isize = 3;
+
+fn logo_glyph_rows(ch: char) -> [&'static str; LOGO_GLYPH_H] {
+    match ch {
+        'N' => [
+            "##...##",
+            "###..##",
+            "###..##",
+            "####.##",
+            "##.####",
+            "##..###",
+            "##..###",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+        ],
+        'O' => [
+            ".#####.",
+            "#######",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "#######",
+            ".#####.",
+        ],
+        'K' => [
+            "##...##",
+            "##..##.",
+            "##.##..",
+            "####...",
+            "###....",
+            "###....",
+            "####...",
+            "##.##..",
+            "##..##.",
+            "##...##",
+            "##...##",
+        ],
+        'R' => [
+            "######.",
+            "#######",
+            "##...##",
+            "##...##",
+            "##...##",
+            "#######",
+            "######.",
+            "##..##.",
+            "##...##",
+            "##...##",
+            "##...##",
+        ],
+        'L' => [
+            "##.....",
+            "##.....",
+            "##.....",
+            "##.....",
+            "##.....",
+            "##.....",
+            "##.....",
+            "##.....",
+            "##.....",
+            "#######",
+            "#######",
+        ],
+        'A' => [
+            ".#####.",
+            "#######",
+            "##...##",
+            "##...##",
+            "##...##",
+            "#######",
+            "#######",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+        ],
+        'U' => [
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "#######",
+            ".#####.",
+        ],
+        'C' => [
+            ".#####.",
+            "#######",
+            "##...##",
+            "##.....",
+            "##.....",
+            "##.....",
+            "##.....",
+            "##.....",
+            "##...##",
+            "#######",
+            ".#####.",
+        ],
+        'H' => [
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "#######",
+            "#######",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+            "##...##",
+        ],
+        'E' => [
+            "#######",
+            "#######",
+            "##.....",
+            "##.....",
+            "######.",
+            "######.",
+            "##.....",
+            "##.....",
+            "##.....",
+            "#######",
+            "#######",
+        ],
+        _ => ["......."; LOGO_GLYPH_H],
+    }
+}
+
+/// Builds a transparent-background, 3D stone-bevel "NOKOR LAUNCHER" title banner
+/// (`512x128` RGBA) matching Minecraft's classic `44/64` top-slice geometry.
+pub fn nokor_launcher_logo() -> (u32, u32, Vec<u8>) {
+    let letters: [char; 13] = [
+        'N', 'O', 'K', 'O', 'R', 'L', 'A', 'U', 'N', 'C', 'H', 'E', 'R',
+    ];
+    let letter_px = LOGO_GLYPH_W * LOGO_SCALE;
+    let letter_gap = 6usize;
+    let word_gap = 14usize;
+    let total_w = letters.len() * letter_px + 11 * letter_gap + word_gap;
+    let start_x = (LOGO_W - total_w) / 2;
+    let face_top = 14usize;
+
+    let mut face = vec![false; LOGO_W * LOGO_H];
+    let mut cursor_x = start_x;
+    for (idx, &ch) in letters.iter().enumerate() {
+        let rows = logo_glyph_rows(ch);
+        for (ry, row) in rows.iter().enumerate() {
+            for (rx, byte) in row.bytes().enumerate() {
+                if byte == b'#' {
+                    for sy in 0..LOGO_SCALE {
+                        for sx in 0..LOGO_SCALE {
+                            let px = cursor_x + rx * LOGO_SCALE + sx;
+                            let py = face_top + ry * LOGO_SCALE + sy;
+                            if px < LOGO_W && py < LOGO_H {
+                                face[py * LOGO_W + px] = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        cursor_x += letter_px + if idx == 4 { word_gap } else { letter_gap };
+    }
+
+    let at = |grid: &[bool], x: isize, y: isize| -> bool {
+        (0..LOGO_W as isize).contains(&x)
+            && (0..LOGO_H as isize).contains(&y)
+            && grid[y as usize * LOGO_W + x as usize]
+    };
+
+    let mut body = face.clone();
+    for y in 0..LOGO_H {
+        for x in 0..LOGO_W {
+            let (xi, yi) = (x as isize, y as isize);
+            body[y * LOGO_W + x] |=
+                (1..=LOGO_EXTRUSION as isize).any(|k| at(&face, xi, yi - k));
+        }
+    }
+
+    let highlight: Rgba = [234, 228, 224, 255];
+    let face_light: Rgba = [210, 202, 198, 255];
+    let face_mid: Rgba = [194, 186, 182, 255];
+    let face_crack: Rgba = [166, 158, 155, 255];
+    let rim: Rgba = [148, 141, 138, 255];
+    let extrusion: Rgba = [64, 59, 57, 255];
+    let edge: Rgba = [44, 41, 40, 255];
+    let outline: Rgba = [0, 0, 0, 255];
+    let soft: Rgba = [0, 0, 0, 224];
+
+    let mut out = vec![0u8; LOGO_W * LOGO_H * 4];
+    let reach = LOGO_OUTLINE + 1;
+    for y in 0..LOGO_H {
+        for x in 0..LOGO_W {
+            let (xi, yi) = (x as isize, y as isize);
+            let colour = if at(&face, xi, yi) {
+                if !at(&face, xi, yi - 1) {
+                    highlight
+                } else if !at(&face, xi, yi + 1) {
+                    highlight
+                } else if !at(&face, xi - 1, yi) || !at(&face, xi + 1, yi) {
+                    rim
+                } else {
+                    let h = ((x.wrapping_mul(73856093)) ^ (y.wrapping_mul(19349663))) % 19;
+                    if h == 0 || (h == 1 && (y % 7 == 0)) {
+                        face_crack
+                    } else if y < face_top + (LOGO_GLYPH_H * LOGO_SCALE) / 2 {
+                        face_light
+                    } else {
+                        face_mid
+                    }
+                }
+            } else if at(&body, xi, yi) {
+                if at(&face, xi, yi - 1) {
+                    rim
+                } else if !at(&body, xi - 1, yi)
+                    || !at(&body, xi + 1, yi)
+                    || !at(&body, xi, yi + 1)
+                {
+                    edge
+                } else {
+                    extrusion
+                }
+            } else {
+                let distance = (-reach..=reach)
+                    .flat_map(|dy| (-reach..=reach).map(move |dx| (dx, dy)))
+                    .filter(|&(dx, dy)| at(&body, xi + dx, yi + dy))
+                    .map(|(dx, dy)| dx.abs().max(dy.abs()))
+                    .min();
+                match distance {
+                    Some(d) if d <= LOGO_OUTLINE => outline,
+                    Some(_) => soft,
+                    None => continue,
+                }
+            };
+            out[(y * LOGO_W + x) * 4..][..4].copy_from_slice(&colour);
+        }
+    }
+
+    (LOGO_W as u32, LOGO_H as u32, out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -486,5 +746,24 @@ mod tests {
         let mut edited = pixels.clone();
         edited[3] ^= 1;
         assert!(rust_edition(w, h, &edited).is_none());
+    }
+
+    #[test]
+    fn nokor_launcher_logo_fits_top_slice_with_transparent_margins() {
+        let (w, h, pixels) = nokor_launcher_logo();
+        assert_eq!((w, h), (512, 128));
+        assert_eq!(pixels.len(), 512 * 128 * 4);
+        // Bottom 40 rows (below the 44/64 visible title slice = row 88) stay transparent.
+        assert!(pixels[512 * 88 * 4..].chunks_exact(4).all(|p| p[3] == 0));
+        // Transparent corners outside the banner outline.
+        assert_eq!(&pixels[0..4], &[0, 0, 0, 0]);
+        assert_eq!(&pixels[(512 - 1) * 4..512 * 4], &[0, 0, 0, 0]);
+        // Non-empty stone letter faces span across both words.
+        let has_opaque_in_col = |x: usize| {
+            (0..88).any(|y| pixels[(y * 512 + x) * 4 + 3] == 255)
+        };
+        assert!(has_opaque_in_col(60));
+        assert!(has_opaque_in_col(256));
+        assert!(has_opaque_in_col(450));
     }
 }
