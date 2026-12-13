@@ -4,8 +4,9 @@
 // edited by hand.
 // `github` carries PROJECT_TOKEN (board reads); `issues` carries the workflow's own token, which
 // may edit issues (PROJECT_TOKEN may not).
-module.exports = async ({ github, issues, core }) => {
-  const OWNER = 'arismoko', REPO = 'nokor', NUMBER = 1, ISSUE = 771;
+module.exports = async ({ github, issues, context, core }) => {
+  const { owner: OWNER, repo: REPO } = context?.repo || { owner: 'chhin168mc-dot', repo: 'Run' };
+  const NUMBER = 1, ISSUE = 771;
   const START = '<!-- progress:start -->', END = '<!-- progress:end -->';
 
   const q = async (query, vars) => {

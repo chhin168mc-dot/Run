@@ -44,7 +44,7 @@ LABEL = "NokorLauncher"
 DEV_SUFFIX = ".dev"
 # Preview (the CI build) is NokorLauncher itself: vvc.nokorlauncher.mc, named NokorLauncher.
 VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": ("", "")}
-VERSION_NAME = "NokorUItra_6"
+VERSION_NAME = "NokorUltra_6"
 VERSION_CODE = 15
 
 

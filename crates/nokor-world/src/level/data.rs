@@ -772,20 +772,20 @@ fn build_with_gameplay<G: GameplayStateSource>(
     let collision_file = BlockTableFile::open(&root.join("cached-collision.nbt"), registry)?;
     let cached = CachedCollisionRegistry::from_table(collision_file.table("collision")?)?;
     let mut shapes: Vec<VoxelShape> = Vec::new();
+    let mut shape_by_identity: HashMap<usize, i32> = HashMap::new();
     let mut shape_ids = Vec::with_capacity(table.state_count());
     for id in 0..table.state_count() {
         let Some(shape) = cached.cached_shape(BlockStateId(id as u32))? else {
             shape_ids.push(-1);
             continue;
         };
-        let index = match shapes.iter().position(|s| s.same_identity(shape)) {
-            Some(index) => index,
-            None => {
+        let index = *shape_by_identity
+            .entry(shape.identity_key())
+            .or_insert_with(|| {
                 shapes.push(shape.clone());
-                shapes.len() - 1
-            }
-        };
-        shape_ids.push(index as i32);
+                (shapes.len() - 1) as i32
+            });
+        shape_ids.push(index);
     }
 
     let shape_info = shapes

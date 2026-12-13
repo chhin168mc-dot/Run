@@ -80,7 +80,7 @@ impl LoadConditions {
     pub fn check_resource_errors(&self, folder: &str) -> Result<(), String> {
         self.check_errors()?;
         if let Some(state) = &self.diagnostics.0 {
-            let state = state.lock().unwrap();
+            let state = state.lock().unwrap_or_else(|e| e.into_inner());
             let errors: Vec<_> = state
                 .foreign_errors
                 .iter()
@@ -235,7 +235,7 @@ impl LoadConditions {
             )
         };
         if let Some(state) = &self.diagnostics.0 {
-            let mut state = state.lock().unwrap();
+            let mut state = state.lock().unwrap_or_else(|e| e.into_inner());
             if !state.foreign_errors.contains_key(path) {
                 let diagnostic = diagnostic();
                 log::error!("{diagnostic}");
@@ -254,7 +254,7 @@ impl LoadConditions {
             .map(|state| {
                 state
                     .lock()
-                    .unwrap()
+                    .unwrap_or_else(|e| e.into_inner())
                     .foreign_errors
                     .values()
                     .cloned()
@@ -266,7 +266,7 @@ impl LoadConditions {
     /// Refuse a failed candidate before publishing any of its tables.
     pub fn check_errors(&self) -> Result<(), String> {
         if let Some(state) = self.diagnostics.0.as_ref() {
-            let state = state.lock().unwrap();
+            let state = state.lock().unwrap_or_else(|e| e.into_inner());
             if !state.errors.is_empty() {
                 return Err(state.errors.join("; "));
             }
@@ -291,13 +291,17 @@ impl LoadConditions {
         let Some(registered) = &self.registered else {
             return Vec::new();
         };
-        let inventories = registered.0.inventories.lock().unwrap();
+        let inventories = registered
+            .0
+            .inventories
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let mut answers = Vec::new();
         for (mods, diagnostics) in inventories.iter() {
             let Some(state) = &diagnostics.0 else {
                 continue;
             };
-            for ((path, payload), cell) in &state.lock().unwrap().cache {
+            for ((path, payload), cell) in &state.lock().unwrap_or_else(|e| e.into_inner()).cache {
                 if let Some(answer) = cell.get() {
                     answers.push((mods.clone(), path.clone(), payload.clone(), *answer));
                 }

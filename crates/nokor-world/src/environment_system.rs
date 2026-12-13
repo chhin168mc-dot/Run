@@ -4,7 +4,7 @@
 //! (time-based). Also `WeatherAttributes`, `SpatialAttributeInterpolator` and `GaussianSampler`.
 use crate::environment_attributes::{Attribute, AttributeMap, Entry, Lerp, Value};
 use crate::environment_timeline::{Timeline, TrackSampler};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// `SpatialAttributeInterpolator`: biome attribute maps with their summed weights, in the order
 /// they were first seen. The same map (by identity) only adds to its weight.
@@ -143,11 +143,10 @@ impl Builder {
         &mut self,
         biomes: impl IntoIterator<Item = &'m AttributeMap>,
     ) -> &mut Self {
-        let mut seen: Vec<&'static str> = Vec::new();
+        let mut seen: HashSet<&'static str> = HashSet::new();
         for map in biomes {
             for attribute in map.attributes() {
-                if !seen.contains(&attribute.id) {
-                    seen.push(attribute.id);
+                if seen.insert(attribute.id) {
                     self.push(attribute, Layer::Biome);
                 }
             }
@@ -185,11 +184,9 @@ impl Builder {
         rain: &AttributeMap,
         thunder: &AttributeMap,
     ) -> &mut Self {
-        let attributes: Vec<_> = rain.attributes().chain(thunder.attributes()).collect();
-        let mut seen: Vec<&'static str> = Vec::new();
-        for attribute in attributes {
-            if !seen.contains(&attribute.id) {
-                seen.push(attribute.id);
+        let mut seen: HashSet<&'static str> = HashSet::new();
+        for attribute in rain.attributes().chain(thunder.attributes()) {
+            if seen.insert(attribute.id) {
                 self.weather_layer(
                     attribute,
                     rain.get(attribute).cloned(),
@@ -206,11 +203,10 @@ impl Builder {
         &mut self,
         biomes: impl IntoIterator<Item = &'m AttributeMap>,
     ) -> &mut Self {
-        let mut seen: Vec<&'static str> = Vec::new();
+        let mut seen: HashSet<&'static str> = HashSet::new();
         for map in biomes {
             for attribute in map.attributes() {
-                if !seen.contains(&attribute.id) {
-                    seen.push(attribute.id);
+                if seen.insert(attribute.id) {
                     self.push(attribute, Layer::BiomePost);
                 }
             }

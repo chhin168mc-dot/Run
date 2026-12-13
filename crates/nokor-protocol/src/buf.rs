@@ -177,7 +177,12 @@ impl<'a> Reader<'a> {
     pub fn string(&mut self, max: usize) -> Result<String> {
         let len = self.count(max.saturating_mul(3))?;
         let s = java_utf8(self.bytes(len)?);
-        if s.encode_utf16().count() > max {
+        let too_long = if s.is_ascii() {
+            s.len() > max
+        } else {
+            s.encode_utf16().count() > max
+        };
+        if too_long {
             return Err(Error::new(format!("string longer than {max} chars")));
         }
         Ok(s)
@@ -199,13 +204,21 @@ impl<'a> Reader<'a> {
     }
     pub fn long_array(&mut self) -> Result<Vec<i64>> {
         let n = self.count(self.remaining() / 8)?;
-        (0..n).map(|_| self.i64()).collect()
+        self.fixed_longs(n)
     }
     pub fn fixed_longs(&mut self, n: usize) -> Result<Vec<i64>> {
-        if self.remaining() < n * 8 {
+        let byte_len = n
+            .checked_mul(8)
+            .ok_or_else(|| Error::new("fixed long array length overflow"))?;
+        if self.remaining() < byte_len {
             return Err(Error::new("fixed long array past the end"));
         }
-        (0..n).map(|_| self.i64()).collect()
+        let bytes = self.bytes(byte_len)?;
+        let mut out = Vec::with_capacity(n);
+        for chunk in bytes.chunks_exact(8) {
+            out.push(i64::from_be_bytes(chunk.try_into().expect("8-byte chunk")));
+        }
+        Ok(out)
     }
 }
 

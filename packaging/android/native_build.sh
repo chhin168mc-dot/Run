@@ -66,8 +66,9 @@ echo "$commit" > "$work/source/.nokor-revision"
 manifest=crates/nokor-android/Cargo.toml
 lib_line='path = "../nokor-client/src/android_lib.rs"'
 grep -qxF "$lib_line" "$work/source/$manifest" || fail "$manifest no longer has: $lib_line"
-sed -i "s|^path = \"../nokor-client/src/android_lib.rs\"\$|path = \"plan-stub.rs\"|" \
+sed -i.bak "s|^path = \"../nokor-client/src/android_lib.rs\"\$|path = \"plan-stub.rs\"|" \
   "$work/source/$manifest"
+rm -f "$work/source/$manifest.bak"
 : > "$work/source/crates/nokor-android/plan-stub.rs"
 # nokor-mixins does not look under a file with a conditional attribute of its own, and the game
 # module hangs from this one. The attribute does nothing on Android.

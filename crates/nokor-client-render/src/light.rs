@@ -95,7 +95,7 @@ impl LightTables {
     /// used by `light_chunk`'s flood fill.
     fn rebuild_cache(&mut self) {
         let empty: (bool, [u16; 6]) = (false, [EMPTY; 6]);
-        let mut by_config: HashMap<(bool, [u16; 6]), u16> = HashMap::new();
+        let mut by_config: FxHashMap<(bool, [u16; 6]), u16> = FxHashMap::default();
         by_config.insert(empty, 0);
         let mut configs: Vec<(bool, [u16; 6])> = vec![empty];
         let mut info = vec![0u32; self.cells.len()];
@@ -151,8 +151,8 @@ impl LightTables {
         let mut tables = Self::new(facts);
         let block = VoxelShape::block();
         let mut shapes: Vec<VoxelShape> = vec![VoxelShape::empty(), block.clone()];
-        let mut by_geometry: HashMap<Vec<u64>, u16> = HashMap::new();
-        let mut by_shape: HashMap<*const VoxelShape, [u16; 6]> = HashMap::new();
+        let mut by_geometry: FxHashMap<Vec<u64>, u16> = FxHashMap::default();
+        let mut by_shape: FxHashMap<*const VoxelShape, [u16; 6]> = FxHashMap::default();
         for (id, cell) in tables.cells.iter_mut().enumerate() {
             let state = &facts.states[id];
             // LightEngine.isEmptyShape: !canOcclude || !useShapeForLightOcclusion.

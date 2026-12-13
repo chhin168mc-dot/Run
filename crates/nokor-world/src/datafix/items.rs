@@ -1144,8 +1144,9 @@ pub(super) fn java_string_hash(s: &str) -> i32 {
 /// Iteration order of a `java.util.HashMap`/`HashSet` built by inserting the
 /// items in order (default capacity, string keys, no tree bins).
 pub(super) fn java_hash_order<T>(items: Vec<T>, key: impl Fn(&T) -> String) -> Vec<T> {
+    let total = items.len();
     let mut capacity = 16usize;
-    while items.len() as f64 > capacity as f64 * 0.75 {
+    while total * 4 > capacity * 3 {
         capacity *= 2;
     }
     let spread = |h: i32| (h ^ ((h as u32) >> 16) as i32) as u32 as usize;
@@ -1154,7 +1155,11 @@ pub(super) fn java_hash_order<T>(items: Vec<T>, key: impl Fn(&T) -> String) -> V
         let index = spread(java_string_hash(&key(&item))) & (capacity - 1);
         buckets[index].push(item);
     }
-    buckets.into_iter().flatten().collect()
+    let mut out = Vec::with_capacity(total);
+    for bucket in buckets {
+        out.extend(bucket);
+    }
+    out
 }
 
 // ------------------------------------------------------------------ particles

@@ -12,7 +12,8 @@
 // Pinned issues stay off the board.
 module.exports = async ({ github, context, core }) => {
   const FULL = context.eventName === 'schedule' || context.eventName === 'workflow_dispatch';
-  const OWNER = 'arismoko', REPO = 'nokor', NUMBER = 1;
+  const { owner: OWNER, repo: REPO } = context.repo;
+  const NUMBER = 1;
   // GitHub answers 502 on heavy pages now and then; retry those a few times.
   const q = async (query, vars = {}) => {
     for (let i = 0; ; i++) {

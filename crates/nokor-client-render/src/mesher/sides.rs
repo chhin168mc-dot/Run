@@ -229,10 +229,8 @@ fn bucket(quad: &[TerrainVertex; 4]) -> usize {
             // Opposite windings, or no area at all.
             return OTHER;
         }
-        return BUCKETS
-            .iter()
-            .position(|b| matches!(*b, Bucket::Side(a, s) if a == axis && s == positive))
-            .expect("every side has a bucket");
+        const SIDE_BUCKET: [[usize; 2]; 3] = [[5, 0], [6, 3], [4, 1]];
+        return SIDE_BUCKET[axis][usize::from(positive)];
     }
     OTHER
 }
@@ -312,7 +310,6 @@ fn sort_with(
     let slots = &mut scratch.slots;
     slots.clear();
     slots.extend(quads.iter().map(|q| position(bucket(q), cutout(q)) as u8));
-    let has_cutout = quads.iter().any(cutout);
     let mut counts = [0u32; 7];
     let mut slot_counts = [0u32; 14];
     let mut planes = [0f32; 7];
@@ -335,7 +332,49 @@ fn sort_with(
         total += count;
         *end = total;
     }
-    if has_cutout || counts.iter().filter(|&&c| c > 0).count() > 1 {
+    let has_cutout = (0..14).any(|n| slot_counts[n] > 0 && slot(grouped, n).1);
+    if !has_cutout && counts.iter().filter(|&&c| c > 0).count() > 1 {
+        // O(N) counting-sort scatter when no cutout front-to-back sort is needed.
+        let mut write_pos = [0usize; 14];
+        for n in 1..14 {
+            write_pos[n] = slot_ends[n - 1] as usize;
+        }
+        let sorted = &mut scratch.sorted;
+        sorted.resize(quads_len, quads[0]);
+        for (quad, &part) in quads.iter().zip(slots.iter()) {
+            let dst = &mut write_pos[usize::from(part)];
+            sorted[*dst] = *quad;
+            *dst += 1;
+        }
+        solid.clear();
+        solid.extend_from_slice(sorted.as_flattened());
+        if tints.len() == quads_len {
+            let mut wp = [0usize; 14];
+            for n in 1..14 {
+                wp[n] = slot_ends[n - 1] as usize;
+            }
+            scratch.tints.resize(quads_len, 0);
+            for (tint, &part) in tints.iter().zip(slots.iter()) {
+                let dst = &mut wp[usize::from(part)];
+                scratch.tints[*dst] = *tint;
+                *dst += 1;
+            }
+            std::mem::swap(tints, &mut scratch.tints);
+        }
+        if sources.len() == quads_len {
+            let mut wp = [0usize; 14];
+            for n in 1..14 {
+                wp[n] = slot_ends[n - 1] as usize;
+            }
+            scratch.sources.resize(quads_len, TerrainSource::default());
+            for (src, &part) in sources.iter().zip(slots.iter()) {
+                let dst = &mut wp[usize::from(part)];
+                scratch.sources[*dst] = *src;
+                *dst += 1;
+            }
+            std::mem::swap(sources, &mut scratch.sources);
+        }
+    } else if has_cutout {
         // One integer key per quad: its part, then (cutout meshes, side
         // buckets) its plane from the outside in, then its index, which keeps
         // the order of equal quads as a stable sort does.
@@ -348,11 +387,11 @@ fn sort_with(
                 .enumerate()
                 .map(|(i, (quad, &part))| {
                     let plane = match BUCKETS[slot(grouped, usize::from(part)).0] {
-                        Bucket::Side(axis, positive) if has_cutout => {
+                        Bucket::Side(axis, positive) => {
                             let key = total_order_key(quad[0].pos[axis]);
                             if positive { !key } else { key }
                         }
-                        _ => 0,
+                        Bucket::Other => 0,
                     };
                     u64::from(part) << 56 | u64::from(plane) << 24 | i as u64
                 }),
