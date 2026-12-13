@@ -145,8 +145,81 @@ pub const ANGKOR: Theme = Theme {
     palette: None,
 };
 
+/// Copper Android: deep cosmic space sky (#02030A -> #0A1030 -> #160C2E) with warm copper accent (#C86D51).
+pub const COPPER_DARK: Night = Night {
+    sky: [0x02030a, 0x050819, 0x0a1030, 0x0f0e32, 0x160c2e, 0x1e1338],
+    page: 0x02030a,
+    side: 0x070b1e,
+    card: 0x101a3a,
+    card_alpha: 0.88,
+    card_hi: 0x182348,
+    card_hi_alpha: 0.94,
+    stroke: 0xffffff,
+    stroke_alpha: 0.16,
+    rule_alpha: 0.12,
+    ink: 0xffffff,
+    ink_soft: 0xd8dfee,
+    muted: 0x9aa6c4,
+    accent: 0xc86d51,
+    accent_hi: 0xe39a7e,
+    on_accent: 0xffffff,
+    success: 0x62c47d,
+    warn: 0xf0b84f,
+    danger: 0xeb6f77,
+    dark: true,
+    art: SkyArt {
+        sun: [0xe39a7e, 0xc86d51, 0x9c4128],
+        far: 0x101a3a,
+        near: 0x070b1e,
+        cloud: [0x1b2242, 0x242c54, 0x2f3764],
+        lit: [0x3d4678, 0x535d92, 0x805a6e],
+        shade: 0x070b1e,
+        star: 0xbbd7ff,
+    },
+};
+
+pub const COPPER_LIGHT: Night = Night {
+    sky: [0xfff8f7, 0xfceae7, 0xf7e4e1, 0xf1dfdc, 0xe8d6d3, 0xdfcac6],
+    page: 0xfff8f7,
+    side: 0xf7e4e1,
+    card: 0xffffff,
+    card_alpha: 0.92,
+    card_hi: 0xfff0ee,
+    card_hi_alpha: 0.96,
+    stroke: 0x857370,
+    stroke_alpha: 0.16,
+    rule_alpha: 0.12,
+    ink: 0x231918,
+    ink_soft: 0x534341,
+    muted: 0x775653,
+    accent: 0x9c4128,
+    accent_hi: 0xc86d51,
+    on_accent: 0xffffff,
+    success: 0x3f6b2e,
+    warn: 0x8a5b00,
+    danger: 0xba1a1a,
+    dark: false,
+    art: SkyArt {
+        sun: [0xffffff, 0xffdbcf, 0xe39a7e],
+        far: 0xe8d6d3,
+        near: 0xd8c2bf,
+        cloud: [0xffffff, 0xfff0ee, 0xfceae7],
+        lit: [0xffffff; 3],
+        shade: 0xe8d6d3,
+        star: 0xffffff,
+    },
+};
+
+pub const COPPER: Theme = Theme {
+    id: "copper",
+    name: "Copper Android",
+    sky: COPPER_DARK.sky,
+    accent: ThemeAccent::Hue(16.),
+    palette: Some((&COPPER_DARK, &COPPER_LIGHT)),
+};
+
 /// The launcher themes past Nokor's own sky.
-pub const THEMES: [Theme; 3] = [ANGKOR, FIRST_LIGHT, NORD];
+pub const THEMES: [Theme; 4] = [COPPER, ANGKOR, FIRST_LIGHT, NORD];
 
 /// `Settings::theme` when the player picked Nokor's own violet sky on purpose: unset is
 /// [`ANGKOR`] now.
@@ -162,7 +235,7 @@ pub fn theme(id: Option<&str>) -> Option<&'static Theme> {
 /// when no theme was picked and the accent is still the default violet.
 pub fn effective(id: Option<&str>, accent: Accent) -> (Option<&'static Theme>, Accent) {
     match id {
-        None if accent == Accent::VIOLET => (Some(&ANGKOR), ANGKOR.accent.accent()),
+        None if accent == Accent::VIOLET => (Some(&COPPER), COPPER.accent.accent()),
         _ => (theme(id), accent),
     }
 }
