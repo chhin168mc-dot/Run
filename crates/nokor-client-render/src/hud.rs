@@ -2953,7 +2953,51 @@ impl HudBatch {
         let mut glyphs = Vec::new();
         let mut cursor = x;
         let mut previous = None;
-        for (i, (ch, style)) in text.chars().enumerate() {
+        let items: Vec<(char, &crate::text::Style)> = text.chars().collect();
+        let mut idx = 0usize;
+        while idx < items.len() {
+            let (ch, style) = items[idx];
+            if crate::khmer_shaper::is_khmer_char(ch) && style.inline_object.is_none() {
+                let start = idx;
+                let mut run = String::new();
+                while idx < items.len()
+                    && items[idx].1 == style
+                    && (crate::khmer_shaper::is_khmer_char(items[idx].0)
+                        || crate::khmer_shaper::is_khmer_combining(items[idx].0))
+                {
+                    run.push(items[idx].0);
+                    idx += 1;
+                }
+                if let Some(shaped) = font.shape_khmer_run(&run) {
+                    let c = style.color.map_or(color, |rgb| {
+                        rgba((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, alpha)
+                    });
+                    let bold = style.is_bold();
+                    for (gi, pg) in shaped.into_iter().enumerate() {
+                        let first = (start == 0 && gi == 0) || world && previous != Some(style);
+                        previous = Some(style);
+                        let adv = pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
+                        glyphs.push((
+                            cursor + pg.x_offset,
+                            pg.glyph,
+                            c,
+                            style.shadow_color,
+                            bold,
+                            style.is_italic(),
+                            style.underlined == Some(true),
+                            style.strikethrough == Some(true),
+                            first,
+                            adv,
+                            None,
+                        ));
+                        cursor += adv;
+                    }
+                    continue;
+                }
+                idx = start;
+            }
+            let i = idx;
+            idx += 1;
             let object = (ch == '\u{fffc}')
                 .then_some(style.inline_object.as_ref())
                 .flatten();

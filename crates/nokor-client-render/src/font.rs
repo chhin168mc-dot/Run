@@ -117,9 +117,19 @@ struct Region {
 struct Cache {
     /// Every font by id, the default one first (the common lookup).
     sets: Vec<(String, FontSet)>,
+    shaped_glyphs: crate::fast_hash::FxHashMap<u16, Glyph>,
+    khmer_shaper: Option<crate::khmer_shaper::KhmerShaper>,
     region: Region,
     /// `Font.random`: picks obfuscated glyphs.
     random: nokor_core::random::LegacyRandom,
+}
+
+/// One positioned glyph produced by shaping a Khmer text run.
+#[derive(Clone, Copy, Debug)]
+pub struct PositionedGlyph {
+    pub glyph: Glyph,
+    pub x_offset: f32,
+    pub x_advance: f32,
 }
 pub struct Font {
     /// The atlas rects of every texture, by resource name: a bitmap provider's
@@ -684,6 +694,8 @@ impl Font {
             metrics_only,
             cache: RefCell::new(Cache {
                 sets: Vec::new(),
+                shaped_glyphs: Default::default(),
+                khmer_shaper: None,
                 region: Region {
                     cursor: (0, 0),
                     row: 0,
@@ -724,7 +736,12 @@ impl Font {
                 (id, set)
             })
             .collect();
-        font.cache.borrow_mut().sets = sets;
+        let khmer_shaper = crate::khmer_shaper::KhmerShaper::load(&font.source);
+        {
+            let mut cache = font.cache.borrow_mut();
+            cache.sets = sets;
+            cache.khmer_shaper = khmer_shaper;
+        }
         font
     }
     /// `FontManager`: a font's providers with references expanded.
@@ -775,6 +792,10 @@ impl Font {
             set.glyphs.clear();
             set.non_fishy.clear();
             set.by_width = None;
+        }
+        cache.shaped_glyphs.clear();
+        if let Some(shaper) = &mut cache.khmer_shaper {
+            shaper.clear_cache();
         }
         cache.region.cursor = (0, 0);
         cache.region.row = 0;
@@ -1110,10 +1131,98 @@ impl Font {
         let g = self.glyph_styled(c, style);
         g.advance + if style.is_bold() { g.offset } else { 0.0 }
     }
+    /// Shapes a contiguous run of Khmer text via `rustybuzz` and ensures all
+    /// resulting `GlyphId`s are rasterized into the shared HUD atlas.
+    pub fn shape_khmer_run(&self, run: &str) -> Option<Vec<PositionedGlyph>> {
+        let mut cache = self.cache.borrow_mut();
+        let Cache {
+            shaped_glyphs,
+            khmer_shaper,
+            region,
+            ..
+        } = &mut *cache;
+        let shaper = khmer_shaper.as_mut()?;
+        let shaped = shaper.shape_run(run).to_vec();
+        let mut out = Vec::with_capacity(shaped.len());
+        for sg in shaped {
+            let mut glyph = if let Some(&cached) = shaped_glyphs.get(&sg.glyph_id) {
+                cached
+            } else if self.metrics_only {
+                Glyph {
+                    rect: None,
+                    advance: sg.x_advance,
+                    offset: 1.0,
+                    ..self.missing
+                }
+            } else if let Some((g, bitmap)) = shaper.rasterize_glyph(sg.glyph_id) {
+                let resolved = match bitmap {
+                    Some((w, h, rgba)) => {
+                        if let Some((x, y)) = region.place(w, h, rgba, self.atlas, self.region) {
+                            Glyph {
+                                rect: Some(glyph_rect(x, y, w, h, self.atlas)),
+                                ..g
+                            }
+                        } else {
+                            self.missing
+                        }
+                    }
+                    None => g,
+                };
+                shaped_glyphs.insert(sg.glyph_id, resolved);
+                resolved
+            } else {
+                self.missing
+            };
+            glyph.top -= sg.y_offset;
+            glyph.bottom -= sg.y_offset;
+            out.push(PositionedGlyph {
+                glyph,
+                x_offset: sg.x_offset,
+                x_advance: sg.x_advance,
+            });
+        }
+        Some(out)
+    }
+    fn measure_styled_runs(&self, t: &Text) -> f32 {
+        let items: Vec<(char, &Style)> = t.chars().collect();
+        let mut total = 0.0f32;
+        let mut idx = 0usize;
+        while idx < items.len() {
+            let (ch, style) = items[idx];
+            if crate::khmer_shaper::is_khmer_char(ch) && style.inline_object.is_none() {
+                let mut run = String::new();
+                while idx < items.len()
+                    && items[idx].1 == style
+                    && (crate::khmer_shaper::is_khmer_char(items[idx].0)
+                        || crate::khmer_shaper::is_khmer_combining(items[idx].0))
+                {
+                    run.push(items[idx].0);
+                    idx += 1;
+                }
+                if let Some(shaped) = self.shape_khmer_run(&run) {
+                    let bold = style.is_bold();
+                    for pg in shaped {
+                        total += pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
+                    }
+                    continue;
+                }
+                for rc in run.chars() {
+                    total += self.advance(rc, style);
+                }
+                continue;
+            }
+            total += self.advance(ch, style);
+            idx += 1;
+        }
+        total.ceil()
+    }
     /// Font.width of plain text (legacy codes are formatting, not glyphs).
     pub fn width(&self, s: &str) -> f32 {
         if s.contains('§') {
             return self.width_text(&Text::legacy(s));
+        }
+        if crate::khmer_shaper::has_khmer(s) {
+            return self.measure_styled_runs(&Text::literal(s));
         }
         crate::bidi::visual_str(s)
             .chars()
@@ -1125,7 +1234,11 @@ impl Font {
     /// not glyphs. Right-to-left text is measured as it is drawn, shaped.
     pub fn width_text(&self, t: &Text) -> f32 {
         let t = t.resolved();
-        crate::bidi::visual(&t)
+        let visual = crate::bidi::visual(&t);
+        if visual.chars().any(|(c, _)| crate::khmer_shaper::is_khmer_char(c)) {
+            return self.measure_styled_runs(&visual);
+        }
+        visual
             .chars()
             .map(|(c, s)| self.advance(c, s))
             .sum::<f32>()
@@ -1135,7 +1248,11 @@ impl Font {
     /// with `FormattedCharSequence.forward`: every character is a glyph, a
     /// `§` included (`StringDecomposer.iterate`, not `iterateFormatted`).
     pub fn width_drawn(&self, t: &Text) -> f32 {
-        crate::bidi::visual(t)
+        let visual = crate::bidi::visual(t);
+        if visual.chars().any(|(c, _)| crate::khmer_shaper::is_khmer_char(c)) {
+            return self.measure_styled_runs(&visual);
+        }
+        visual
             .chars()
             .map(|(c, s)| self.advance(c, s))
             .sum::<f32>()
@@ -1148,6 +1265,8 @@ impl Font {
     pub fn split_lines(&self, t: &Text, max_width: f32) -> Vec<(Text, bool)> {
         let max_width = max_width.max(1.0);
         let chars: Vec<(char, &Style)> = t.chars().collect();
+        let plain: String = chars.iter().map(|(c, _)| *c).collect();
+        let safe_breaks = crate::khmer_shaper::cluster_char_boundaries(&plain);
         let n = chars.len();
         let mut out = Vec::new();
         let (mut start, mut wrapped, mut force_new_line) = (0, false, false);
@@ -1168,7 +1287,12 @@ impl Font {
                 if !had_visible || width <= max_width {
                     had_visible |= advance != 0.0;
                 } else {
-                    split = Some(last_space.unwrap_or(i));
+                    let safe_i = safe_breaks
+                        .iter()
+                        .copied()
+                        .rfind(|&b| b <= i && b > start)
+                        .unwrap_or(i);
+                    split = Some(last_space.unwrap_or(safe_i));
                     break;
                 }
             }
@@ -1226,6 +1350,8 @@ impl Font {
     /// `StringSplitter.LineBreakFinder` fed by `StringDecomposer.iterateFormatted`:
     /// where the parts break (a character index) and the style there.
     fn line_break(&self, parts: &[(Vec<char>, Span)], max_width: f32) -> Option<(usize, Style)> {
+        let flat_str: String = parts.iter().flat_map(|(v, _)| v.iter().copied()).collect();
+        let safe_breaks = crate::khmer_shaper::cluster_char_boundaries(&flat_str);
         let (mut width, mut had_visible, mut last_space) = (0.0f32, false, None);
         let mut offset = 0;
         for (contents, part_style) in parts {
@@ -1252,7 +1378,12 @@ impl Font {
                 let advance = self.advance(c, &style);
                 width += advance;
                 if had_visible && width > max_width {
-                    return Some(last_space.unwrap_or((at, style)));
+                    let safe_at = safe_breaks
+                        .iter()
+                        .copied()
+                        .rfind(|&b| b <= at)
+                        .unwrap_or(at);
+                    return Some(last_space.unwrap_or((safe_at, style)));
                 }
                 had_visible |= advance != 0.0;
                 i += 1;

@@ -757,7 +757,11 @@ impl TextField {
         if self.highlight != self.cursor {
             return self.insert_text(m, "");
         }
-        let pos = (self.cursor as isize + dir).clamp(0, chars(&self.value) as isize) as usize;
+        let pos = if dir > 0 && crate::khmer_shaper::has_khmer(&self.value) {
+            crate::khmer_shaper::next_cluster_char(&self.value, self.cursor)
+        } else {
+            (self.cursor as isize + dir).clamp(0, chars(&self.value) as isize) as usize
+        };
         let (start, end) = (pos.min(self.cursor), pos.max(self.cursor));
         if start == end {
             return false;
@@ -839,6 +843,12 @@ impl TextField {
                 let dir = if key == K::ArrowRight { 1 } else { -1 };
                 let to = if ctrl {
                     self.word_position(dir, self.cursor)
+                } else if crate::khmer_shaper::has_khmer(&self.value) {
+                    if dir > 0 {
+                        crate::khmer_shaper::next_cluster_char(&self.value, self.cursor)
+                    } else {
+                        crate::khmer_shaper::prev_cluster_char(&self.value, self.cursor)
+                    }
                 } else {
                     (self.cursor as isize + dir).clamp(0, len as isize) as usize
                 };

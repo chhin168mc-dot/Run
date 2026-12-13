@@ -1,0 +1,618 @@
+diff --git a/crates/nokor-client-render/Cargo.toml b/crates/nokor-client-render/Cargo.toml
+index 8d453c4..627cbc6 100644
+--- a/crates/nokor-client-render/Cargo.toml
++++ b/crates/nokor-client-render/Cargo.toml
+@@ -50,6 +50,8 @@ miniz_oxide = "0.8"
+ naga = { version = "30.0.1", features = ["wgsl-in", "glsl-in", "hlsl-out"] }
+ half = "2"
+ png = "0.18"
++rustybuzz = "0.20"
++unicode-segmentation = "1.12"
+ # Project icons served by Modrinth are often WebP or JPEG rather than PNG, and
+ # the pack browser showed nothing for those. Both are small pure-Rust decoders.
+ image-webp = { version = "0.2", default-features = false }
+diff --git a/crates/nokor-client-render/src/font.rs b/crates/nokor-client-render/src/font.rs
+index 69b0419..1ea0e03 100644
+--- a/crates/nokor-client-render/src/font.rs
++++ b/crates/nokor-client-render/src/font.rs
+@@ -117,10 +117,20 @@ struct Region {
+ struct Cache {
+     /// Every font by id, the default one first (the common lookup).
+     sets: Vec<(String, FontSet)>,
++    shaped_glyphs: crate::fast_hash::FxHashMap<u16, Glyph>,
++    khmer_shaper: Option<crate::khmer_shaper::KhmerShaper>,
+     region: Region,
+     /// `Font.random`: picks obfuscated glyphs.
+     random: nokor_core::random::LegacyRandom,
+ }
++
++/// One positioned glyph produced by shaping a Khmer text run.
++#[derive(Clone, Copy, Debug)]
++pub struct PositionedGlyph {
++    pub glyph: Glyph,
++    pub x_offset: f32,
++    pub x_advance: f32,
++}
+ pub struct Font {
+     /// The atlas rects of every texture, by resource name: a bitmap provider's
+     /// `file` may name any texture, not only one under `textures/font`.
+@@ -684,6 +694,8 @@ impl Font {
+             metrics_only,
+             cache: RefCell::new(Cache {
+                 sets: Vec::new(),
++                shaped_glyphs: Default::default(),
++                khmer_shaper: None,
+                 region: Region {
+                     cursor: (0, 0),
+                     row: 0,
+@@ -724,7 +736,12 @@ impl Font {
+                 (id, set)
+             })
+             .collect();
+-        font.cache.borrow_mut().sets = sets;
++        let khmer_shaper = crate::khmer_shaper::KhmerShaper::load(&font.source);
++        {
++            let mut cache = font.cache.borrow_mut();
++            cache.sets = sets;
++            cache.khmer_shaper = khmer_shaper;
++        }
+         font
+     }
+     /// `FontManager`: a font's providers with references expanded.
+@@ -776,6 +793,10 @@ impl Font {
+             set.non_fishy.clear();
+             set.by_width = None;
+         }
++        cache.shaped_glyphs.clear();
++        if let Some(shaper) = &mut cache.khmer_shaper {
++            shaper.clear_cache();
++        }
+         cache.region.cursor = (0, 0);
+         cache.region.row = 0;
+         cache.region.full = false;
+@@ -1110,11 +1131,99 @@ impl Font {
+         let g = self.glyph_styled(c, style);
+         g.advance + if style.is_bold() { g.offset } else { 0.0 }
+     }
++    /// Shapes a contiguous run of Khmer text via `rustybuzz` and ensures all
++    /// resulting `GlyphId`s are rasterized into the shared HUD atlas.
++    pub fn shape_khmer_run(&self, run: &str) -> Option<Vec<PositionedGlyph>> {
++        let mut cache = self.cache.borrow_mut();
++        let Cache {
++            shaped_glyphs,
++            khmer_shaper,
++            region,
++            ..
++        } = &mut *cache;
++        let shaper = khmer_shaper.as_mut()?;
++        let shaped = shaper.shape_run(run).to_vec();
++        let mut out = Vec::with_capacity(shaped.len());
++        for sg in shaped {
++            let mut glyph = if let Some(&cached) = shaped_glyphs.get(&sg.glyph_id) {
++                cached
++            } else if self.metrics_only {
++                Glyph {
++                    rect: None,
++                    advance: sg.x_advance,
++                    offset: 1.0,
++                    ..self.missing
++                }
++            } else if let Some((g, bitmap)) = shaper.rasterize_glyph(sg.glyph_id) {
++                let resolved = match bitmap {
++                    Some((w, h, rgba)) => {
++                        if let Some((x, y)) = region.place(w, h, rgba, self.atlas, self.region) {
++                            Glyph {
++                                rect: Some(glyph_rect(x, y, w, h, self.atlas)),
++                                ..g
++                            }
++                        } else {
++                            self.missing
++                        }
++                    }
++                    None => g,
++                };
++                shaped_glyphs.insert(sg.glyph_id, resolved);
++                resolved
++            } else {
++                self.missing
++            };
++            glyph.top -= sg.y_offset;
++            glyph.bottom -= sg.y_offset;
++            out.push(PositionedGlyph {
++                glyph,
++                x_offset: sg.x_offset,
++                x_advance: sg.x_advance,
++            });
++        }
++        Some(out)
++    }
++    fn measure_styled_runs(&self, t: &Text) -> f32 {
++        let items: Vec<(char, &Style)> = t.chars().collect();
++        let mut total = 0.0f32;
++        let mut idx = 0usize;
++        while idx < items.len() {
++            let (ch, style) = items[idx];
++            if crate::khmer_shaper::is_khmer_char(ch) && style.inline_object.is_none() {
++                let mut run = String::new();
++                while idx < items.len()
++                    && items[idx].1 == style
++                    && (crate::khmer_shaper::is_khmer_char(items[idx].0)
++                        || crate::khmer_shaper::is_khmer_combining(items[idx].0))
++                {
++                    run.push(items[idx].0);
++                    idx += 1;
++                }
++                if let Some(shaped) = self.shape_khmer_run(&run) {
++                    let bold = style.is_bold();
++                    for pg in shaped {
++                        total += pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
++                    }
++                    continue;
++                }
++                for rc in run.chars() {
++                    total += self.advance(rc, style);
++                }
++                continue;
++            }
++            total += self.advance(ch, style);
++            idx += 1;
++        }
++        total.ceil()
++    }
+     /// Font.width of plain text (legacy codes are formatting, not glyphs).
+     pub fn width(&self, s: &str) -> f32 {
+         if s.contains('§') {
+             return self.width_text(&Text::legacy(s));
+         }
++        if crate::khmer_shaper::has_khmer(s) {
++            return self.measure_styled_runs(&Text::literal(s));
++        }
+         crate::bidi::visual_str(s)
+             .chars()
+             .map(|c| self.glyph(c).advance)
+@@ -1125,7 +1234,11 @@ impl Font {
+     /// not glyphs. Right-to-left text is measured as it is drawn, shaped.
+     pub fn width_text(&self, t: &Text) -> f32 {
+         let t = t.resolved();
+-        crate::bidi::visual(&t)
++        let visual = crate::bidi::visual(&t);
++        if visual.chars().any(|(c, _)| crate::khmer_shaper::is_khmer_char(c)) {
++            return self.measure_styled_runs(&visual);
++        }
++        visual
+             .chars()
+             .map(|(c, s)| self.advance(c, s))
+             .sum::<f32>()
+@@ -1135,7 +1248,11 @@ impl Font {
+     /// with `FormattedCharSequence.forward`: every character is a glyph, a
+     /// `§` included (`StringDecomposer.iterate`, not `iterateFormatted`).
+     pub fn width_drawn(&self, t: &Text) -> f32 {
+-        crate::bidi::visual(t)
++        let visual = crate::bidi::visual(t);
++        if visual.chars().any(|(c, _)| crate::khmer_shaper::is_khmer_char(c)) {
++            return self.measure_styled_runs(&visual);
++        }
++        visual
+             .chars()
+             .map(|(c, s)| self.advance(c, s))
+             .sum::<f32>()
+@@ -1148,6 +1265,8 @@ impl Font {
+     pub fn split_lines(&self, t: &Text, max_width: f32) -> Vec<(Text, bool)> {
+         let max_width = max_width.max(1.0);
+         let chars: Vec<(char, &Style)> = t.chars().collect();
++        let plain: String = chars.iter().map(|(c, _)| *c).collect();
++        let safe_breaks = crate::khmer_shaper::cluster_char_boundaries(&plain);
+         let n = chars.len();
+         let mut out = Vec::new();
+         let (mut start, mut wrapped, mut force_new_line) = (0, false, false);
+@@ -1168,7 +1287,12 @@ impl Font {
+                 if !had_visible || width <= max_width {
+                     had_visible |= advance != 0.0;
+                 } else {
+-                    split = Some(last_space.unwrap_or(i));
++                    let safe_i = safe_breaks
++                        .iter()
++                        .copied()
++                        .rfind(|&b| b <= i && b > start)
++                        .unwrap_or(i);
++                    split = Some(last_space.unwrap_or(safe_i));
+                     break;
+                 }
+             }
+@@ -1226,6 +1350,8 @@ impl Font {
+     /// `StringSplitter.LineBreakFinder` fed by `StringDecomposer.iterateFormatted`:
+     /// where the parts break (a character index) and the style there.
+     fn line_break(&self, parts: &[(Vec<char>, Span)], max_width: f32) -> Option<(usize, Style)> {
++        let flat_str: String = parts.iter().flat_map(|(v, _)| v.iter().copied()).collect();
++        let safe_breaks = crate::khmer_shaper::cluster_char_boundaries(&flat_str);
+         let (mut width, mut had_visible, mut last_space) = (0.0f32, false, None);
+         let mut offset = 0;
+         for (contents, part_style) in parts {
+@@ -1252,7 +1378,12 @@ impl Font {
+                 let advance = self.advance(c, &style);
+                 width += advance;
+                 if had_visible && width > max_width {
+-                    return Some(last_space.unwrap_or((at, style)));
++                    let safe_at = safe_breaks
++                        .iter()
++                        .copied()
++                        .rfind(|&b| b <= at)
++                        .unwrap_or(at);
++                    return Some(last_space.unwrap_or((safe_at, style)));
+                 }
+                 had_visible |= advance != 0.0;
+                 i += 1;
+diff --git a/crates/nokor-client-render/src/hud.rs b/crates/nokor-client-render/src/hud.rs
+index 9967c29..6c98e3b 100644
+--- a/crates/nokor-client-render/src/hud.rs
++++ b/crates/nokor-client-render/src/hud.rs
+@@ -2953,7 +2953,51 @@ impl HudBatch {
+         let mut glyphs = Vec::new();
+         let mut cursor = x;
+         let mut previous = None;
+-        for (i, (ch, style)) in text.chars().enumerate() {
++        let items: Vec<(char, &crate::text::Style)> = text.chars().collect();
++        let mut idx = 0usize;
++        while idx < items.len() {
++            let (ch, style) = items[idx];
++            if crate::khmer_shaper::is_khmer_char(ch) && style.inline_object.is_none() {
++                let start = idx;
++                let mut run = String::new();
++                while idx < items.len()
++                    && items[idx].1 == style
++                    && (crate::khmer_shaper::is_khmer_char(items[idx].0)
++                        || crate::khmer_shaper::is_khmer_combining(items[idx].0))
++                {
++                    run.push(items[idx].0);
++                    idx += 1;
++                }
++                if let Some(shaped) = font.shape_khmer_run(&run) {
++                    let c = style.color.map_or(color, |rgb| {
++                        rgba((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, alpha)
++                    });
++                    let bold = style.is_bold();
++                    for (gi, pg) in shaped.into_iter().enumerate() {
++                        let first = (start == 0 && gi == 0) || world && previous != Some(style);
++                        previous = Some(style);
++                        let adv = pg.x_advance + if bold { pg.glyph.offset } else { 0.0 };
++                        glyphs.push((
++                            cursor + pg.x_offset,
++                            pg.glyph,
++                            c,
++                            style.shadow_color,
++                            bold,
++                            style.is_italic(),
++                            style.underlined == Some(true),
++                            style.strikethrough == Some(true),
++                            first,
++                            adv,
++                            None,
++                        ));
++                        cursor += adv;
++                    }
++                    continue;
++                }
++                idx = start;
++            }
++            let i = idx;
++            idx += 1;
+             let object = (ch == '\u{fffc}')
+                 .then_some(style.inline_object.as_ref())
+                 .flatten();
+diff --git a/crates/nokor-client-render/src/khmer_shaper.rs b/crates/nokor-client-render/src/khmer_shaper.rs
+new file mode 100644
+index 0000000..3600b32
+--- /dev/null
++++ b/crates/nokor-client-render/src/khmer_shaper.rs
+@@ -0,0 +1,269 @@
++//! OpenType Khmer script shaping (`rustybuzz`) and grapheme-cluster
++//! boundary helpers for Nokor.
++//!
++//! Why this exists: Vanilla Minecraft's per-character `ab_glyph` / `unihex`
++//! lookup draws Khmer scalars independently, turning `ខ្មែរ` into `ខ្ ែរ`
++//! (broken Coeng `U+17D2`, un-reordered pre-base vowel `ែ`, and unanchored
++//! subscript/diacritic marks). Routing Khmer runs through `rustybuzz` with
++//! `NotoSansKhmer-Regular.ttf` performs full OpenType GSUB/GPOS shaping on
++//! Desktop and Android without C/NDK HarfBuzz build dependencies.
++
++use crate::resource_source::ResourceSource;
++use ab_glyph::{Font as _, ScaleFont as _};
++use rustybuzz::{Direction, Face, Script, UnicodeBuffer};
++use std::collections::HashMap;
++use std::str::FromStr;
++use unicode_segmentation::UnicodeSegmentation;
++
++/// Unicode Khmer block (`U+1780..=U+17FF`) and Khmer Symbols (`U+19E0..=U+19FF`).
++#[inline]
++pub fn is_khmer_char(c: char) -> bool {
++    matches!(c, '\u{1780}'..='\u{17FF}' | '\u{19E0}'..='\u{19FF}')
++}
++
++#[inline]
++pub fn has_khmer(s: &str) -> bool {
++    s.chars().any(is_khmer_char)
++}
++
++/// Returns `true` if `c` is a Khmer combining mark or Coeng subscript trigger.
++#[inline]
++pub fn is_khmer_combining(c: char) -> bool {
++    matches!(c, '\u{17B6}'..='\u{17D3}' | '\u{17DD}')
++}
++
++/// Returns safe cursor / wrap boundaries in **char indices** (from `0` to `s.chars().count()`).
++/// Never splits inside an extended grapheme cluster or across a Khmer Coeng (`U+17D2`)
++/// consonant subscript pair so `ខ្មែរ` stays intact for navigation and wrapping.
++pub fn cluster_char_boundaries(s: &str) -> Vec<usize> {
++    let raw_clusters: Vec<&str> = s.graphemes(true).collect();
++    if raw_clusters.is_empty() {
++        return vec![0];
++    }
++
++    // Defensive pass: if a grapheme segmenter ever left Coeng (U+17D2) at the
++    // end of a segment, fuse it with the following consonant cluster.
++    let mut merged: Vec<String> = Vec::with_capacity(raw_clusters.len());
++    for seg in raw_clusters {
++        if let Some(prev) = merged.last_mut()
++            && prev.ends_with('\u{17D2}')
++        {
++            prev.push_str(seg);
++            continue;
++        }
++        merged.push(seg.to_owned());
++    }
++
++    let mut boundaries = Vec::with_capacity(merged.len() + 1);
++    boundaries.push(0);
++    let mut char_pos = 0usize;
++    for cluster in &merged {
++        char_pos += cluster.chars().count();
++        boundaries.push(char_pos);
++    }
++    boundaries
++}
++
++/// Step cursor left by one indivisible Khmer/Unicode grapheme cluster.
++pub fn prev_cluster_char(s: &str, cursor_chars: usize) -> usize {
++    let boundaries = cluster_char_boundaries(s);
++    let mut prev = 0usize;
++    for &b in &boundaries {
++        if b < cursor_chars {
++            prev = b;
++        } else {
++            break;
++        }
++    }
++    prev
++}
++
++/// Step cursor right by one indivisible Khmer/Unicode grapheme cluster.
++pub fn next_cluster_char(s: &str, cursor_chars: usize) -> usize {
++    let boundaries = cluster_char_boundaries(s);
++    let total = *boundaries.last().unwrap_or(&0);
++    for &b in &boundaries {
++        if b > cursor_chars {
++            return b;
++        }
++    }
++    total
++}
++
++/// One shaped glyph emitted by `rustybuzz`, scaled into Minecraft GUI pixels.
++#[derive(Clone, Copy, Debug)]
++pub struct ShapedGlyph {
++    pub glyph_id: u16,
++    pub x_advance: f32,
++    pub x_offset: f32,
++    pub y_offset: f32,
++    /// Byte offset in the shaped input run where this glyph's cluster starts.
++    pub cluster_byte: u32,
++}
++
++/// Holds the Khmer fallback TrueType font bytes and rasterizer metadata.
++pub struct KhmerShaper {
++    bytes: Vec<u8>,
++    ab_font: ab_glyph::FontVec,
++    units_per_em: f32,
++    gui_size: f32,
++    oversample: f32,
++    run_cache: HashMap<String, Vec<ShapedGlyph>>,
++}
++
++impl KhmerShaper {
++    const FONT_PATHS: [&'static str; 3] = [
++        "assets/nokor/font/NotoSansKhmer-Regular.ttf",
++        "assets/minecraft/font/NotoSansKhmer-Regular.ttf",
++        "assets/nokor/font/khmer.ttf",
++    ];
++
++    /// Attempts to load `NotoSansKhmer-Regular.ttf` from the active `ResourceSource`.
++    pub fn load(source: &ResourceSource) -> Option<Self> {
++        for path in Self::FONT_PATHS {
++            if let Ok(bytes) = source.read(path)
++                && let Some(shaper) = Self::from_bytes(bytes)
++            {
++                return Some(shaper);
++            }
++        }
++        None
++    }
++
++    pub fn from_bytes(bytes: Vec<u8>) -> Option<Self> {
++        let face = Face::from_slice(&bytes, 0)?;
++        let units_per_em = f32::from(face.units_per_em().max(1));
++        let ab_font = ab_glyph::FontVec::try_from_vec(bytes.clone()).ok()?;
++        Some(Self {
++            bytes,
++            ab_font,
++            units_per_em,
++            gui_size: 9.0,
++            oversample: 4.0,
++            run_cache: HashMap::new(),
++        })
++    }
++
++    pub fn clear_cache(&mut self) {
++        self.run_cache.clear();
++    }
++
++    /// Shapes a contiguous Khmer (or mixed Khmer + punctuation) run into
++    /// OpenType GSUB/GPOS positioned glyph IDs in GUI pixel units.
++    pub fn shape_run(&mut self, text: &str) -> &[ShapedGlyph] {
++        if !self.run_cache.contains_key(text) {
++            let shaped = self.compute_shaped_run(text);
++            self.run_cache.insert(text.to_owned(), shaped);
++        }
++        self.run_cache.get(text).map(Vec::as_slice).unwrap_or(&[])
++    }
++
++    fn compute_shaped_run(&self, text: &str) -> Vec<ShapedGlyph> {
++        let Some(face) = Face::from_slice(&self.bytes, 0) else {
++            return Vec::new();
++        };
++
++        let mut buffer = UnicodeBuffer::new();
++        buffer.push_str(text);
++        buffer.set_direction(Direction::LeftToRight);
++        if let Ok(script) = Script::from_str("Khmr") {
++            buffer.set_script(script);
++        }
++        if let Ok(lang) = rustybuzz::Language::from_str("km") {
++            buffer.set_language(lang);
++        }
++
++        let output = rustybuzz::shape(&face, &[], buffer);
++        let infos = output.glyph_infos();
++        let positions = output.glyph_positions();
++        let scale = self.gui_size / self.units_per_em;
++
++        infos
++            .iter()
++            .zip(positions.iter())
++            .map(|(info, pos)| ShapedGlyph {
++                glyph_id: info.glyph_id as u16,
++                x_advance: (pos.x_advance as f32) * scale,
++                x_offset: (pos.x_offset as f32) * scale,
++                y_offset: (pos.y_offset as f32) * scale,
++                cluster_byte: info.cluster,
++            })
++            .collect()
++    }
++
++    /// Rasterizes a shaped `GlyphId` into an RGBA8888 bitmap for the shared HUD atlas.
++    pub fn rasterize_glyph(
++        &self,
++        glyph_id: u16,
++    ) -> Option<(crate::font::Glyph, Option<(u32, u32, Vec<u8>)>)> {
++        let gid = ab_glyph::GlyphId(glyph_id);
++        let px_scale = ab_glyph::PxScale::from(self.gui_size * self.oversample);
++        let scaled = self.ab_font.as_scaled(px_scale);
++        let advance = scaled.h_advance(gid) / self.oversample;
++
++        let glyph = gid.with_scale_and_position(px_scale, ab_glyph::point(0.0, scaled.ascent()));
++        let Some(outlined) = self.ab_font.outline_glyph(glyph) else {
++            return Some((
++                crate::font::Glyph {
++                    rect: None,
++                    left: 0.0,
++                    top: 0.0,
++                    right: 0.0,
++                    bottom: 0.0,
++                    advance,
++                    offset: 1.0,
++                },
++                None,
++            ));
++        };
++
++        let bounds = outlined.px_bounds();
++        let w = (bounds.width().ceil() as u32).max(1);
++        let h = (bounds.height().ceil() as u32).max(1);
++        let mut rgba = vec![0u8; (w * h * 4) as usize];
++        outlined.draw(|x, y, cov| {
++            let idx = ((y * w + x) * 4) as usize;
++            if idx + 3 < rgba.len() {
++                rgba[idx] = 255;
++                rgba[idx + 1] = 255;
++                rgba[idx + 2] = 255;
++                rgba[idx + 3] = (cov.clamp(0.0, 1.0) * 255.0).round() as u8;
++            }
++        });
++
++        let baseline_y = 7.0;
++        let left = bounds.min.x / self.oversample;
++        let top = baseline_y + (bounds.min.y - scaled.ascent()) / self.oversample;
++        let right = left + (w as f32) / self.oversample;
++        let bottom = top + (h as f32) / self.oversample;
++
++        Some((
++            crate::font::Glyph {
++                rect: None,
++                left,
++                top,
++                right,
++                bottom,
++                advance,
++                offset: 1.0,
++            },
++            Some((w, h, rgba)),
++        ))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn khmer_syllable_clusters_stay_indivisible() {
++        let word = "ខ្មែរ";
++        let bounds = cluster_char_boundaries(word);
++        assert_eq!(bounds, vec![0, 4, 5]);
++        assert_eq!(prev_cluster_char(word, 5), 4);
++        assert_eq!(prev_cluster_char(word, 4), 0);
++        assert_eq!(next_cluster_char(word, 0), 4);
++        assert_eq!(next_cluster_char(word, 4), 5);
++    }
++}
+diff --git a/crates/nokor-client-render/src/lib.rs b/crates/nokor-client-render/src/lib.rs
+index e8ab996..f161a92 100644
+--- a/crates/nokor-client-render/src/lib.rs
++++ b/crates/nokor-client-render/src/lib.rs
+@@ -55,6 +55,7 @@ pub mod fast_hash;
+ pub mod fluid_render;
+ pub mod fog;
+ pub mod font;
++pub mod khmer_shaper;
+ pub mod fusion;
+ pub mod gfx;
+ pub mod gpu_drivers;
+diff --git a/crates/nokor-client-render/src/screen_draw.rs b/crates/nokor-client-render/src/screen_draw.rs
+index 20f57a0..baa709b 100644
+--- a/crates/nokor-client-render/src/screen_draw.rs
++++ b/crates/nokor-client-render/src/screen_draw.rs
+@@ -757,7 +757,11 @@ impl TextField {
+         if self.highlight != self.cursor {
+             return self.insert_text(m, "");
+         }
+-        let pos = (self.cursor as isize + dir).clamp(0, chars(&self.value) as isize) as usize;
++        let pos = if dir > 0 && crate::khmer_shaper::has_khmer(&self.value) {
++            crate::khmer_shaper::next_cluster_char(&self.value, self.cursor)
++        } else {
++            (self.cursor as isize + dir).clamp(0, chars(&self.value) as isize) as usize
++        };
+         let (start, end) = (pos.min(self.cursor), pos.max(self.cursor));
+         if start == end {
+             return false;
+@@ -839,6 +843,12 @@ impl TextField {
+                 let dir = if key == K::ArrowRight { 1 } else { -1 };
+                 let to = if ctrl {
+                     self.word_position(dir, self.cursor)
++                } else if crate::khmer_shaper::has_khmer(&self.value) {
++                    if dir > 0 {
++                        crate::khmer_shaper::next_cluster_char(&self.value, self.cursor)
++                    } else {
++                        crate::khmer_shaper::prev_cluster_char(&self.value, self.cursor)
++                    }
+                 } else {
+                     (self.cursor as isize + dir).clamp(0, len as isize) as usize
+                 };
