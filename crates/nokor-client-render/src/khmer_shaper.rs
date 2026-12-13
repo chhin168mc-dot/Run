@@ -111,6 +111,9 @@ pub struct KhmerShaper {
     run_cache: HashMap<String, Vec<ShapedGlyph>>,
 }
 
+const BUNDLED_KHMER_TTF: &[u8] =
+    include_bytes!("../../nokor-client/assets/nokor/font/NotoSansKhmer-Regular.ttf");
+
 impl KhmerShaper {
     const FONT_PATHS: [&'static str; 3] = [
         "assets/nokor/font/NotoSansKhmer-Regular.ttf",
@@ -118,7 +121,8 @@ impl KhmerShaper {
         "assets/nokor/font/khmer.ttf",
     ];
 
-    /// Attempts to load `NotoSansKhmer-Regular.ttf` from the active `ResourceSource`.
+    /// Attempts to load `NotoSansKhmer-Regular.ttf` from the active `ResourceSource`,
+    /// falling back to the bundled font compiled into `nokor-client-render`.
     pub fn load(source: &ResourceSource) -> Option<Self> {
         for path in Self::FONT_PATHS {
             if let Ok(bytes) = source.read(path)
@@ -127,12 +131,12 @@ impl KhmerShaper {
                 return Some(shaper);
             }
         }
-        None
+        Self::from_bytes(BUNDLED_KHMER_TTF.to_vec())
     }
 
     pub fn from_bytes(bytes: Vec<u8>) -> Option<Self> {
         let face = Face::from_slice(&bytes, 0)?;
-        let units_per_em = f32::from(face.units_per_em().max(1));
+        let units_per_em = face.units_per_em().max(1) as f32;
         let ab_font = ab_glyph::FontVec::try_from_vec(bytes.clone()).ok()?;
         Some(Self {
             bytes,
