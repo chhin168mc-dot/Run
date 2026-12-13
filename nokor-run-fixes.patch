@@ -1,0 +1,438 @@
+diff --git a/.github/workflows/native-mods.yml b/.github/workflows/native-mods.yml
+--- a/.github/workflows/native-mods.yml
++++ b/.github/workflows/native-mods.yml
+@@ -195,8 +195,8 @@
+           MODS: ${{ matrix.build.mods }}
+         run: |
+           bundles=()
+-          for id in $MODS; do bundles+=("tools/native-mods/$id/mixins/$id"); done
+-          bash tools/packaging/android/native_build.sh source out "${bundles[@]}"
++          for id in $MODS; do bundles+=("native-mods/$id/mixins/$id"); done
++          bash packaging/android/native_build.sh source out "${bundles[@]}"
+           mv out/libnokor_android.so "out/${{ matrix.build.name }}.so"
+           mv out/build.json "out/${{ matrix.build.name }}.json"
+       - uses: actions/upload-artifact@v4
+diff --git a/tools/shm-scene/Cargo.toml b/tools/shm-scene/Cargo.toml
+--- a/tools/shm-scene/Cargo.toml
++++ b/tools/shm-scene/Cargo.toml
+@@ -8,17 +8,17 @@
+ name = "shm_scene_runner"
+ path = "main.rs"
+ [dependencies]
+-nokor-client = { path = "/box/work/arismoko/nokor/crates/nokor-client", default-features = false }
++nokor-client = { path = "../../crates/nokor-client", default-features = false }
+ nokor-mod-host = { path = "../../crates/nokor-mod-host", default-features = false }
+-nokor-mod-api = { path = "/box/work/arismoko/nokor/crates/nokor-mod-api" }
+-nokor-mod-points = { path = "/box/work/arismoko/nokor/crates/nokor-mod-points" }
+-nokor-mod-package = { path = "/box/work/arismoko/nokor/crates/nokor-mod-package" }
+-nokor-mod-wasm = { path = "/box/work/arismoko/nokor/crates/nokor-mod-wasm" }
++nokor-mod-api = { path = "../../crates/nokor-mod-api" }
++nokor-mod-points = { path = "../../crates/nokor-mod-points" }
++nokor-mod-package = { path = "../../crates/nokor-mod-package" }
++nokor-mod-wasm = { path = "../../crates/nokor-mod-wasm" }
+ log = "0.4"
+ [profile.release]
+ lto = "thin"
+ codegen-units = 1
+ [patch.crates-io]
+-wgpu-hal = { path = "/box/work/arismoko/nokor/third_party/wgpu-hal" }
+-naga = { path = "/box/work/arismoko/nokor/third_party/naga" }
+-libmimalloc-sys = { path = "/box/work/arismoko/nokor/third_party/libmimalloc-sys" }
++wgpu-hal = { path = "../../third_party/wgpu-hal" }
++naga = { path = "../../third_party/naga" }
++libmimalloc-sys = { path = "../../third_party/libmimalloc-sys" }
+diff --git a/packaging/android/build_apk.py b/packaging/android/build_apk.py
+--- a/packaging/android/build_apk.py
++++ b/packaging/android/build_apk.py
+@@ -44,7 +44,7 @@
+ DEV_SUFFIX = ".dev"
+ # Preview (the CI build) is NokorLauncher itself: vvc.nokorlauncher.mc, named NokorLauncher.
+ VARIANTS = {"dev": (DEV_SUFFIX, " Dev"), "preview": ("", "")}
+-VERSION_NAME = "NokorUItra_6"
++VERSION_NAME = "NokorUltra_6"
+ VERSION_CODE = 15
+ 
+ 
+diff --git a/packaging/android/native_build.sh b/packaging/android/native_build.sh
+--- a/packaging/android/native_build.sh
++++ b/packaging/android/native_build.sh
+@@ -66,8 +66,9 @@
+ manifest=crates/nokor-android/Cargo.toml
+ lib_line='path = "../nokor-client/src/android_lib.rs"'
+ grep -qxF "$lib_line" "$work/source/$manifest" || fail "$manifest no longer has: $lib_line"
+-sed -i "s|^path = \"../nokor-client/src/android_lib.rs\"\$|path = \"plan-stub.rs\"|" \
++sed -i.bak "s|^path = \"../nokor-client/src/android_lib.rs\"\$|path = \"plan-stub.rs\"|" \
+   "$work/source/$manifest"
++rm -f "$work/source/$manifest.bak"
+ : > "$work/source/crates/nokor-android/plan-stub.rs"
+ # nokor-mixins does not look under a file with a conditional attribute of its own, and the game
+ # module hangs from this one. The attribute does nothing on Android.
+diff --git a/.github/scripts/board-sync.js b/.github/scripts/board-sync.js
+--- a/.github/scripts/board-sync.js
++++ b/.github/scripts/board-sync.js
+@@ -12,7 +12,8 @@
+ // Pinned issues stay off the board.
+ module.exports = async ({ github, context, core }) => {
+   const FULL = context.eventName === 'schedule' || context.eventName === 'workflow_dispatch';
+-  const OWNER = 'arismoko', REPO = 'nokor', NUMBER = 1;
++  const { owner: OWNER, repo: REPO } = context.repo;
++  const NUMBER = 1;
+   // GitHub answers 502 on heavy pages now and then; retry those a few times.
+   const q = async (query, vars = {}) => {
+     for (let i = 0; ; i++) {
+diff --git a/.github/scripts/roadmap-progress.js b/.github/scripts/roadmap-progress.js
+--- a/.github/scripts/roadmap-progress.js
++++ b/.github/scripts/roadmap-progress.js
+@@ -4,8 +4,9 @@
+ // edited by hand.
+ // `github` carries PROJECT_TOKEN (board reads); `issues` carries the workflow's own token, which
+ // may edit issues (PROJECT_TOKEN may not).
+-module.exports = async ({ github, issues, core }) => {
+-  const OWNER = 'arismoko', REPO = 'nokor', NUMBER = 1, ISSUE = 771;
++module.exports = async ({ github, issues, context, core }) => {
++  const { owner: OWNER, repo: REPO } = context?.repo || { owner: 'chhin168mc-dot', repo: 'Run' };
++  const NUMBER = 1, ISSUE = 771;
+   const START = '<!-- progress:start -->', END = '<!-- progress:end -->';
+ 
+   const q = async (query, vars) => {
+diff --git a/crates/nokor-protocol/src/buf.rs b/crates/nokor-protocol/src/buf.rs
+--- a/crates/nokor-protocol/src/buf.rs
++++ b/crates/nokor-protocol/src/buf.rs
+@@ -177,7 +177,12 @@
+     pub fn string(&mut self, max: usize) -> Result<String> {
+         let len = self.count(max.saturating_mul(3))?;
+         let s = java_utf8(self.bytes(len)?);
+-        if s.encode_utf16().count() > max {
++        let too_long = if s.is_ascii() {
++            s.len() > max
++        } else {
++            s.encode_utf16().count() > max
++        };
++        if too_long {
+             return Err(Error::new(format!("string longer than {max} chars")));
+         }
+         Ok(s)
+@@ -199,13 +204,21 @@
+     }
+     pub fn long_array(&mut self) -> Result<Vec<i64>> {
+         let n = self.count(self.remaining() / 8)?;
+-        (0..n).map(|_| self.i64()).collect()
++        self.fixed_longs(n)
+     }
+     pub fn fixed_longs(&mut self, n: usize) -> Result<Vec<i64>> {
+-        if self.remaining() < n * 8 {
++        let byte_len = n
++            .checked_mul(8)
++            .ok_or_else(|| Error::new("fixed long array length overflow"))?;
++        if self.remaining() < byte_len {
+             return Err(Error::new("fixed long array past the end"));
+         }
+-        (0..n).map(|_| self.i64()).collect()
++        let bytes = self.bytes(byte_len)?;
++        let mut out = Vec::with_capacity(n);
++        for chunk in bytes.chunks_exact(8) {
++            out.push(i64::from_be_bytes(chunk.try_into().expect("8-byte chunk")));
++        }
++        Ok(out)
+     }
+ }
+ 
+diff --git a/crates/nokor-world/src/conditions.rs b/crates/nokor-world/src/conditions.rs
+--- a/crates/nokor-world/src/conditions.rs
++++ b/crates/nokor-world/src/conditions.rs
+@@ -80,7 +80,7 @@
+     pub fn check_resource_errors(&self, folder: &str) -> Result<(), String> {
+         self.check_errors()?;
+         if let Some(state) = &self.diagnostics.0 {
+-            let state = state.lock().unwrap();
++            let state = state.lock().unwrap_or_else(|e| e.into_inner());
+             let errors: Vec<_> = state
+                 .foreign_errors
+                 .iter()
+@@ -235,7 +235,7 @@
+             )
+         };
+         if let Some(state) = &self.diagnostics.0 {
+-            let mut state = state.lock().unwrap();
++            let mut state = state.lock().unwrap_or_else(|e| e.into_inner());
+             if !state.foreign_errors.contains_key(path) {
+                 let diagnostic = diagnostic();
+                 log::error!("{diagnostic}");
+@@ -254,7 +254,7 @@
+             .map(|state| {
+                 state
+                     .lock()
+-                    .unwrap()
++                    .unwrap_or_else(|e| e.into_inner())
+                     .foreign_errors
+                     .values()
+                     .cloned()
+@@ -266,7 +266,7 @@
+     /// Refuse a failed candidate before publishing any of its tables.
+     pub fn check_errors(&self) -> Result<(), String> {
+         if let Some(state) = self.diagnostics.0.as_ref() {
+-            let state = state.lock().unwrap();
++            let state = state.lock().unwrap_or_else(|e| e.into_inner());
+             if !state.errors.is_empty() {
+                 return Err(state.errors.join("; "));
+             }
+@@ -291,13 +291,17 @@
+         let Some(registered) = &self.registered else {
+             return Vec::new();
+         };
+-        let inventories = registered.0.inventories.lock().unwrap();
++        let inventories = registered
++            .0
++            .inventories
++            .lock()
++            .unwrap_or_else(|e| e.into_inner());
+         let mut answers = Vec::new();
+         for (mods, diagnostics) in inventories.iter() {
+             let Some(state) = &diagnostics.0 else {
+                 continue;
+             };
+-            for ((path, payload), cell) in &state.lock().unwrap().cache {
++            for ((path, payload), cell) in &state.lock().unwrap_or_else(|e| e.into_inner()).cache {
+                 if let Some(answer) = cell.get() {
+                     answers.push((mods.clone(), path.clone(), payload.clone(), *answer));
+                 }
+diff --git a/crates/nokor-core/src/geometry/shape.rs b/crates/nokor-core/src/geometry/shape.rs
+--- a/crates/nokor-core/src/geometry/shape.rs
++++ b/crates/nokor-core/src/geometry/shape.rs
+@@ -273,6 +273,11 @@
+     /// identity. Separately constructed grids remain distinct even if equal.
+     pub fn same_identity(&self, other: &Self) -> bool {
+         Arc::ptr_eq(&self.identity, &other.identity)
++    }
++    /// Opaque identity token for O(1) hashing/deduplication matching `same_identity`.
++    #[inline]
++    pub fn identity_key(&self) -> usize {
++        Arc::as_ptr(&self.identity) as usize
+     }
+     /// A separately constructed shape with the same immutable grid. Storage is
+     /// shared, while identity-sensitive vanilla join shortcuts remain distinct.
+diff --git a/crates/nokor-world/src/level/data.rs b/crates/nokor-world/src/level/data.rs
+--- a/crates/nokor-world/src/level/data.rs
++++ b/crates/nokor-world/src/level/data.rs
+@@ -772,20 +772,20 @@
+     let collision_file = BlockTableFile::open(&root.join("cached-collision.nbt"), registry)?;
+     let cached = CachedCollisionRegistry::from_table(collision_file.table("collision")?)?;
+     let mut shapes: Vec<VoxelShape> = Vec::new();
++    let mut shape_by_identity: HashMap<usize, i32> = HashMap::new();
+     let mut shape_ids = Vec::with_capacity(table.state_count());
+     for id in 0..table.state_count() {
+         let Some(shape) = cached.cached_shape(BlockStateId(id as u32))? else {
+             shape_ids.push(-1);
+             continue;
+         };
+-        let index = match shapes.iter().position(|s| s.same_identity(shape)) {
+-            Some(index) => index,
+-            None => {
++        let index = *shape_by_identity
++            .entry(shape.identity_key())
++            .or_insert_with(|| {
+                 shapes.push(shape.clone());
+-                shapes.len() - 1
+-            }
+-        };
+-        shape_ids.push(index as i32);
++                (shapes.len() - 1) as i32
++            });
++        shape_ids.push(index);
+     }
+ 
+     let shape_info = shapes
+diff --git a/crates/nokor-client-render/src/mesher/sides.rs b/crates/nokor-client-render/src/mesher/sides.rs
+--- a/crates/nokor-client-render/src/mesher/sides.rs
++++ b/crates/nokor-client-render/src/mesher/sides.rs
+@@ -229,10 +229,8 @@
+             // Opposite windings, or no area at all.
+             return OTHER;
+         }
+-        return BUCKETS
+-            .iter()
+-            .position(|b| matches!(*b, Bucket::Side(a, s) if a == axis && s == positive))
+-            .expect("every side has a bucket");
++        const SIDE_BUCKET: [[usize; 2]; 3] = [[5, 0], [6, 3], [4, 1]];
++        return SIDE_BUCKET[axis][usize::from(positive)];
+     }
+     OTHER
+ }
+@@ -312,7 +310,6 @@
+     let slots = &mut scratch.slots;
+     slots.clear();
+     slots.extend(quads.iter().map(|q| position(bucket(q), cutout(q)) as u8));
+-    let has_cutout = quads.iter().any(cutout);
+     let mut counts = [0u32; 7];
+     let mut slot_counts = [0u32; 14];
+     let mut planes = [0f32; 7];
+@@ -335,7 +332,49 @@
+         total += count;
+         *end = total;
+     }
+-    if has_cutout || counts.iter().filter(|&&c| c > 0).count() > 1 {
++    let has_cutout = (0..14).any(|n| slot_counts[n] > 0 && slot(grouped, n).1);
++    if !has_cutout && counts.iter().filter(|&&c| c > 0).count() > 1 {
++        // O(N) counting-sort scatter when no cutout front-to-back sort is needed.
++        let mut write_pos = [0usize; 14];
++        for n in 1..14 {
++            write_pos[n] = slot_ends[n - 1] as usize;
++        }
++        let sorted = &mut scratch.sorted;
++        sorted.resize(quads_len, quads[0]);
++        for (quad, &part) in quads.iter().zip(slots.iter()) {
++            let dst = &mut write_pos[usize::from(part)];
++            sorted[*dst] = *quad;
++            *dst += 1;
++        }
++        solid.clear();
++        solid.extend_from_slice(sorted.as_flattened());
++        if tints.len() == quads_len {
++            let mut wp = [0usize; 14];
++            for n in 1..14 {
++                wp[n] = slot_ends[n - 1] as usize;
++            }
++            scratch.tints.resize(quads_len, 0);
++            for (tint, &part) in tints.iter().zip(slots.iter()) {
++                let dst = &mut wp[usize::from(part)];
++                scratch.tints[*dst] = *tint;
++                *dst += 1;
++            }
++            std::mem::swap(tints, &mut scratch.tints);
++        }
++        if sources.len() == quads_len {
++            let mut wp = [0usize; 14];
++            for n in 1..14 {
++                wp[n] = slot_ends[n - 1] as usize;
++            }
++            scratch.sources.resize(quads_len, TerrainSource::default());
++            for (src, &part) in sources.iter().zip(slots.iter()) {
++                let dst = &mut wp[usize::from(part)];
++                scratch.sources[*dst] = *src;
++                *dst += 1;
++            }
++            std::mem::swap(sources, &mut scratch.sources);
++        }
++    } else if has_cutout {
+         // One integer key per quad: its part, then (cutout meshes, side
+         // buckets) its plane from the outside in, then its index, which keeps
+         // the order of equal quads as a stable sort does.
+@@ -348,11 +387,11 @@
+                 .enumerate()
+                 .map(|(i, (quad, &part))| {
+                     let plane = match BUCKETS[slot(grouped, usize::from(part)).0] {
+-                        Bucket::Side(axis, positive) if has_cutout => {
++                        Bucket::Side(axis, positive) => {
+                             let key = total_order_key(quad[0].pos[axis]);
+                             if positive { !key } else { key }
+                         }
+-                        _ => 0,
++                        Bucket::Other => 0,
+                     };
+                     u64::from(part) << 56 | u64::from(plane) << 24 | i as u64
+                 }),
+diff --git a/crates/nokor-world/src/environment_system.rs b/crates/nokor-world/src/environment_system.rs
+--- a/crates/nokor-world/src/environment_system.rs
++++ b/crates/nokor-world/src/environment_system.rs
+@@ -4,7 +4,7 @@
+ //! (time-based). Also `WeatherAttributes`, `SpatialAttributeInterpolator` and `GaussianSampler`.
+ use crate::environment_attributes::{Attribute, AttributeMap, Entry, Lerp, Value};
+ use crate::environment_timeline::{Timeline, TrackSampler};
+-use std::collections::HashMap;
++use std::collections::{HashMap, HashSet};
+ 
+ /// `SpatialAttributeInterpolator`: biome attribute maps with their summed weights, in the order
+ /// they were first seen. The same map (by identity) only adds to its weight.
+@@ -143,11 +143,10 @@
+         &mut self,
+         biomes: impl IntoIterator<Item = &'m AttributeMap>,
+     ) -> &mut Self {
+-        let mut seen: Vec<&'static str> = Vec::new();
++        let mut seen: HashSet<&'static str> = HashSet::new();
+         for map in biomes {
+             for attribute in map.attributes() {
+-                if !seen.contains(&attribute.id) {
+-                    seen.push(attribute.id);
++                if seen.insert(attribute.id) {
+                     self.push(attribute, Layer::Biome);
+                 }
+             }
+@@ -185,11 +184,9 @@
+         rain: &AttributeMap,
+         thunder: &AttributeMap,
+     ) -> &mut Self {
+-        let attributes: Vec<_> = rain.attributes().chain(thunder.attributes()).collect();
+-        let mut seen: Vec<&'static str> = Vec::new();
+-        for attribute in attributes {
+-            if !seen.contains(&attribute.id) {
+-                seen.push(attribute.id);
++        let mut seen: HashSet<&'static str> = HashSet::new();
++        for attribute in rain.attributes().chain(thunder.attributes()) {
++            if seen.insert(attribute.id) {
+                 self.weather_layer(
+                     attribute,
+                     rain.get(attribute).cloned(),
+@@ -206,11 +203,10 @@
+         &mut self,
+         biomes: impl IntoIterator<Item = &'m AttributeMap>,
+     ) -> &mut Self {
+-        let mut seen: Vec<&'static str> = Vec::new();
++        let mut seen: HashSet<&'static str> = HashSet::new();
+         for map in biomes {
+             for attribute in map.attributes() {
+-                if !seen.contains(&attribute.id) {
+-                    seen.push(attribute.id);
++                if seen.insert(attribute.id) {
+                     self.push(attribute, Layer::BiomePost);
+                 }
+             }
+diff --git a/crates/nokor-client-render/src/light.rs b/crates/nokor-client-render/src/light.rs
+--- a/crates/nokor-client-render/src/light.rs
++++ b/crates/nokor-client-render/src/light.rs
+@@ -95,7 +95,7 @@
+     /// used by `light_chunk`'s flood fill.
+     fn rebuild_cache(&mut self) {
+         let empty: (bool, [u16; 6]) = (false, [EMPTY; 6]);
+-        let mut by_config: HashMap<(bool, [u16; 6]), u16> = HashMap::new();
++        let mut by_config: FxHashMap<(bool, [u16; 6]), u16> = FxHashMap::default();
+         by_config.insert(empty, 0);
+         let mut configs: Vec<(bool, [u16; 6])> = vec![empty];
+         let mut info = vec![0u32; self.cells.len()];
+@@ -151,8 +151,8 @@
+         let mut tables = Self::new(facts);
+         let block = VoxelShape::block();
+         let mut shapes: Vec<VoxelShape> = vec![VoxelShape::empty(), block.clone()];
+-        let mut by_geometry: HashMap<Vec<u64>, u16> = HashMap::new();
+-        let mut by_shape: HashMap<*const VoxelShape, [u16; 6]> = HashMap::new();
++        let mut by_geometry: FxHashMap<Vec<u64>, u16> = FxHashMap::default();
++        let mut by_shape: FxHashMap<*const VoxelShape, [u16; 6]> = FxHashMap::default();
+         for (id, cell) in tables.cells.iter_mut().enumerate() {
+             let state = &facts.states[id];
+             // LightEngine.isEmptyShape: !canOcclude || !useShapeForLightOcclusion.
+diff --git a/crates/nokor-world/src/datafix/items.rs b/crates/nokor-world/src/datafix/items.rs
+--- a/crates/nokor-world/src/datafix/items.rs
++++ b/crates/nokor-world/src/datafix/items.rs
+@@ -1144,8 +1144,9 @@
+ /// Iteration order of a `java.util.HashMap`/`HashSet` built by inserting the
+ /// items in order (default capacity, string keys, no tree bins).
+ pub(super) fn java_hash_order<T>(items: Vec<T>, key: impl Fn(&T) -> String) -> Vec<T> {
++    let total = items.len();
+     let mut capacity = 16usize;
+-    while items.len() as f64 > capacity as f64 * 0.75 {
++    while total * 4 > capacity * 3 {
+         capacity *= 2;
+     }
+     let spread = |h: i32| (h ^ ((h as u32) >> 16) as i32) as u32 as usize;
+@@ -1154,7 +1155,11 @@
+         let index = spread(java_string_hash(&key(&item))) & (capacity - 1);
+         buckets[index].push(item);
+     }
+-    buckets.into_iter().flatten().collect()
++    let mut out = Vec::with_capacity(total);
++    for bucket in buckets {
++        out.extend(bucket);
++    }
++    out
+ }
+ 
+ // ------------------------------------------------------------------ particles
