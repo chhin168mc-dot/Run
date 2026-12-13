@@ -102,14 +102,29 @@ final class DisplayPreferences {
         WindowManager.LayoutParams attrs = window.getAttributes();
         Rect frame;
         DisplayCutout notch = null;
+        int[] visibleBars = new int[4];
         if (Build.VERSION.SDK_INT >= 30) {
             WindowMetrics metrics = activity.getWindowManager().getCurrentWindowMetrics();
             frame = metrics.getBounds();
-            notch = metrics.getWindowInsets().getDisplayCutout();
+            WindowInsets insets = window.getDecorView().getRootWindowInsets();
+            if (insets == null) {
+                insets = metrics.getWindowInsets();
+            }
+            notch = insets.getDisplayCutout();
+            if (attrs.width == WindowManager.LayoutParams.MATCH_PARENT
+                    && attrs.height == WindowManager.LayoutParams.MATCH_PARENT) {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                visibleBars[0] = bars.left;
+                visibleBars[1] = bars.top;
+                visibleBars[2] = bars.right;
+                visibleBars[3] = bars.bottom;
+            }
         } else {
             Point size = new Point();
             activity.getWindowManager().getDefaultDisplay().getRealSize(size);
             frame = new Rect(0, 0, size.x, size.y);
+            WindowInsets insets = window.getDecorView().getRootWindowInsets();
             if (Build.VERSION.SDK_INT >= 29) {
                 notch = activity.getWindowManager().getDefaultDisplay().getCutout();
             } else if (Build.VERSION.SDK_INT == 28) {
@@ -118,7 +133,6 @@ final class DisplayPreferences {
                     lastDisplayRotation = displayRotation;
                     api28Cutout = null;
                 }
-                WindowInsets insets = window.getDecorView().getRootWindowInsets();
                 // Once cropped, the window's insets cease to include the strip it removed.
                 if (insets != null && attrs.width == WindowManager.LayoutParams.MATCH_PARENT
                         && attrs.height == WindowManager.LayoutParams.MATCH_PARENT) {
@@ -126,16 +140,29 @@ final class DisplayPreferences {
                 }
                 notch = api28Cutout;
             }
+            if (insets != null && attrs.width == WindowManager.LayoutParams.MATCH_PARENT
+                    && attrs.height == WindowManager.LayoutParams.MATCH_PARENT) {
+                visibleBars[0] = insets.getSystemWindowInsetLeft();
+                visibleBars[1] = insets.getSystemWindowInsetTop();
+                visibleBars[2] = insets.getSystemWindowInsetRight();
+            }
         }
-        int[] safe = notch == null ? new int[4] : new int[] {
+        int[] cutoutSafe = notch == null ? new int[4] : new int[] {
                 notch.getSafeInsetLeft(), notch.getSafeInsetTop(),
                 notch.getSafeInsetRight(), notch.getSafeInsetBottom()
+        };
+        int[] safe = new int[] {
+                Math.max(cutoutSafe[0], visibleBars[0]),
+                Math.max(cutoutSafe[1], visibleBars[1]),
+                Math.max(cutoutSafe[2], visibleBars[2]),
+                Math.max(cutoutSafe[3], visibleBars[3])
         };
         int width = frame.width(), height = frame.height();
         if (width <= 0 || height <= 0) return;
         Rect area = new Rect(0, 0, width, height);
-        if (cutout == 1 && safe[0] + safe[2] < width && safe[1] + safe[3] < height) {
-            area.set(safe[0], safe[1], width - safe[2], height - safe[3]);
+        if (cutout == 1 && cutoutSafe[0] + cutoutSafe[2] < width
+                && cutoutSafe[1] + cutoutSafe[3] < height) {
+            area.set(cutoutSafe[0], cutoutSafe[1], width - cutoutSafe[2], height - cutoutSafe[3]);
         }
         if (aspectWidth > 0 && aspectHeight > 0) {
             boolean portrait = height > width;

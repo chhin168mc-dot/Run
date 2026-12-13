@@ -2276,7 +2276,16 @@ fn render_visible(
     let draw_body = |out: &mut Vec<Vertex>, skin: &mut Option<&mut super::skin::Skin>| {
         // A player or mannequin whose skin has no atlas sprite (an evicted or
         // never stored download) draws with its default skin, not invisibly.
-        let drawn = sprite(texture).or_else(|| Some((texture, atlas(texture)?)));
+        let drawn = sprite(texture)
+            .or_else(|| Some((texture, atlas(texture)?)))
+            .or_else(|| {
+                if m.species() == Species::Sheep && m.is_baby() {
+                    let fallback = "entity/sheep/sheep";
+                    sprite(fallback).or_else(|| Some((fallback, atlas(fallback)?)))
+                } else {
+                    None
+                }
+            });
         let uv = drawn.map(|(_, uv)| uv).or_else(|| {
             if avatar(m) {
                 atlas(&m.kind.texture)
@@ -3869,6 +3878,21 @@ mod scroll_tests {
                 layer("sheep#wool", "entity/sheep/sheep_wool")
             ]
         );
+        // The loaded undercoat layer stays strictly outside `sheep#main` and
+        // culls back faces so dyed head/body wool never z-fights.
+        let main = kind.model.children.iter().find(|c| c.name == "head");
+        let undercoat = kind
+            .layer("sheep#wool_undercoat")
+            .and_then(|p| p.children.iter().find(|c| c.name == "head"));
+        if let (Some(main_head), Some(under_head)) = (main, undercoat) {
+            assert!(under_head.polygons.iter().all(|p| p.cull_back));
+            for (mp, up) in main_head.polygons.iter().zip(&under_head.polygons) {
+                for (mv, uv) in mp.vertices.iter().zip(&up.vertices) {
+                    let delta = (0..3).map(|i| (uv[i] - mv[i]).abs()).fold(0.0f32, f32::max);
+                    assert!(delta >= 0.019, "undercoat head vertex must sit outside main head");
+                }
+            }
+        }
     }
 
     /// `anim::Poses` keys parts by a hash of their name: within any vanilla model, two

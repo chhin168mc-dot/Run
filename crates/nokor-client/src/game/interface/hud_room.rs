@@ -108,6 +108,15 @@ impl Game<'_> {
     }
 
     #[cfg(target_os = "android")]
+    fn android_os_insets(&self, batch: &HudBatch) -> [f32; 4] {
+        os_insets_for_batch(
+            [batch.width, batch.height],
+            batch.scale,
+            nokor_client::android::safe_insets(),
+        )
+    }
+
+    #[cfg(target_os = "android")]
     fn menu_margins(&self, batch: &HudBatch, editing: bool) -> [f32; 4] {
         use nokor_client::android_display::{DisplayOption as D, interface_safe_zone};
         let margins = if editing {
@@ -118,19 +127,21 @@ impl Game<'_> {
                 D::InterfaceVertical.value(&self.settings),
             ]
         };
-        interface_safe_zone([batch.width, batch.height], margins)
+        let user = interface_safe_zone([batch.width, batch.height], margins);
+        max_insets(user, self.android_os_insets(batch))
     }
 
     #[cfg(target_os = "android")]
     pub(super) fn button_safe_insets(&self, batch: &HudBatch) -> [f32; 4] {
         use nokor_client::android_display::{DisplayOption as D, interface_safe_zone};
-        interface_safe_zone(
+        let user = interface_safe_zone(
             [batch.width, batch.height],
             [
                 D::ButtonsHorizontal.value(&self.settings),
                 D::ButtonsVertical.value(&self.settings),
             ],
-        )
+        );
+        max_insets(user, self.android_os_insets(batch))
     }
 
     /// Rebase the pointer when the menu opens, closes, or changes size.
@@ -246,13 +257,14 @@ impl Game<'_> {
         #[cfg(target_os = "android")]
         {
             use nokor_client::android_display::{DisplayOption as D, safe_zone};
-            safe_zone(
+            let user = safe_zone(
                 [batch.width, batch.height],
                 [
                     D::SafeHorizontal.value(&self.settings),
                     D::SafeVertical.value(&self.settings),
                 ],
-            )
+            );
+            max_insets(user, self.android_os_insets(batch))
         }
         #[cfg(not(target_os = "android"))]
         {
@@ -397,5 +409,47 @@ impl Game<'_> {
         } else {
             self.hands_to_render()
         }
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+fn os_insets_for_batch(size: [f32; 2], scale: f32, px: [u32; 4]) -> [f32; 4] {
+    let scale = scale.max(0.01);
+    let [left, top, right, bottom] = px.map(|v| (v as f32 / scale).ceil());
+    let max_x = (size[0] * 0.25).floor().max(0.0);
+    let max_y = (size[1] * 0.25).floor().max(0.0);
+    [
+        left.min(max_x),
+        top.min(max_y),
+        right.min(max_x),
+        bottom.min(max_y),
+    ]
+}
+
+#[cfg(any(target_os = "android", test))]
+fn max_insets(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
+    [
+        a[0].max(b[0]),
+        a[1].max(b[1]),
+        a[2].max(b[2]),
+        a[3].max(b[3]),
+    ]
+}
+
+#[cfg(test)]
+mod android_inset_tests {
+    use super::*;
+
+    #[test]
+    fn visible_status_bar_and_cutout_push_buttons_clear() {
+        // 2400x1080 landscape @ scale 3.0 -> 800x360 GUI px, with 90px left
+        // camera cutout and 96px visible top status bar.
+        let os = os_insets_for_batch([800.0, 360.0], 3.0, [90, 96, 0, 0]);
+        assert_eq!(os, [30.0, 32.0, 0.0, 0.0]);
+        let combined = max_insets([0.0, 0.0, 0.0, 0.0], os);
+        assert_eq!(combined, [30.0, 32.0, 0.0, 0.0]);
+        // Malformed large OS inset never shrinks the viewport below half.
+        let clamped = os_insets_for_batch([800.0, 360.0], 3.0, [9999, 9999, 0, 0]);
+        assert_eq!(clamped, [200.0, 90.0, 0.0, 0.0]);
     }
 }

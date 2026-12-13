@@ -74,6 +74,17 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public class NokorActivity extends NativeActivity {
     private DisplayPreferences displayPreferences;
+    private final Runnable rehideSystemBars = new Runnable() {
+        @Override
+        public void run() {
+            if (hasWindowFocus()) {
+                hideSystemBars();
+                if (displayPreferences != null) {
+                    displayPreferences.layout();
+                }
+            }
+        }
+    };
     private static final int PICK_FILE = 1;
     /** Nokor Android's folder picked: its worlds and packs come over (NokorImport). */
     private static final int PICK_NOKOR = 2;
@@ -209,12 +220,13 @@ public class NokorActivity extends NativeActivity {
         // Made here, on the UI thread: the game reads and writes it from its own.
         clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         // As games do: watching, a controller or a benchmark can go minutes without a touch.
-        getWindow().addFlags(
-                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                        | WindowManager.LayoutParams.FLAG_FULLSCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
+        } else {
+            getWindow().addFlags(
+                    WindowManager.LayoutParams.FLAG_FULLSCREEN
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
         }
         // A NativeActivity's window counts as drawn at once, so the system's starting window (the
         // app icon) went and the screen behind showed until the game's first frame: the window
@@ -238,8 +250,9 @@ public class NokorActivity extends NativeActivity {
         }, 10000);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams attributes = getWindow().getAttributes();
-            attributes.layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            attributes.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(attributes);
         }
         if (Build.VERSION.SDK_INT >= 28) {
@@ -247,30 +260,37 @@ public class NokorActivity extends NativeActivity {
                     new View.OnApplyWindowInsetsListener() {
                         @Override
                         public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                            displayPreferences.layout();
                             view.post(() -> displayPreferences.layout());
                             if (Build.VERSION.SDK_INT >= 30) {
-                                onImeHeight(insets.getInsets(WindowInsets.Type.ime()).bottom);
-                                // The keyboard brings the navigation bar back, and it stayed
-                                // after the keyboard went: home sat beside the chat's keys.
-                                if (insets.isVisible(WindowInsets.Type.navigationBars())
-                                        || insets.isVisible(WindowInsets.Type.statusBars())) {
+                                int imeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                                onImeHeight(imeBottom);
+                                // Re-hide bars whenever ColorOS/OEM surfaces them while focused
+                                // and the on-screen keyboard is closed.
+                                if (imeBottom == 0
+                                        && (insets.isVisible(WindowInsets.Type.navigationBars())
+                                        || insets.isVisible(WindowInsets.Type.statusBars()))) {
                                     hideSystemBars();
-                                    view.post(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            hideSystemBars();
-                                        }
-                                    });
+                                    view.removeCallbacks(rehideSystemBars);
+                                    view.post(rehideSystemBars);
+                                    view.postDelayed(rehideSystemBars, 200);
                                 }
                             } else {
-                                view.post(new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        hideSystemBars();
-                                    }
-                                });
+                                view.removeCallbacks(rehideSystemBars);
+                                view.post(rehideSystemBars);
                             }
                             return view.onApplyWindowInsets(insets);
+                        }
+                    });
+        } else {
+            decor.setOnSystemUiVisibilityChangeListener(
+                    new View.OnSystemUiVisibilityChangeListener() {
+                        @Override
+                        public void onSystemUiVisibilityChange(int visibility) {
+                            if ((visibility & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
+                                hideSystemBars();
+                            }
+                            displayPreferences.layout();
                         }
                     });
         }
@@ -320,10 +340,21 @@ public class NokorActivity extends NativeActivity {
     }
 
     @Override
+    public void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        hideSystemBars();
+        displayPreferences.layout();
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        View decor = getWindow().getDecorView();
+        decor.removeCallbacks(rehideSystemBars);
         if (hasFocus) {
             hideSystemBars();
+            displayPreferences.layout();
+            decor.postDelayed(rehideSystemBars, 180);
         }
     }
 
@@ -1102,19 +1133,20 @@ public class NokorActivity extends NativeActivity {
 
     @SuppressWarnings("deprecation")
     void hideSystemBars() {
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             getWindow().setDecorFitsSystemWindows(false);
             WindowInsetsController controller = getWindow().getInsetsController();
             if (controller == null) {
                 controller = getWindow().getDecorView().getWindowInsetsController();
             }
             if (controller != null) {
-                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
                 controller.setSystemBarsBehavior(
                         WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
             }
         } else {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                             | View.SYSTEM_UI_FLAG_FULLSCREEN

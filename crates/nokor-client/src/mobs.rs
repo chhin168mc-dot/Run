@@ -478,6 +478,15 @@ impl MobTypes {
                         if culls_back_faces(k) {
                             part.set_cull_back();
                         }
+                        // `SheepWoolUndercoatLayer` shares exact coordinates with
+                        // `sheep#main` (`CubeDeformation.NONE`). A tiny watertight
+                        // inflation and back-face culling keep dyed wool on the
+                        // head, neck, and sheared body from z-fighting or bleeding
+                        // through transparent face texels on mobile GPUs.
+                        if k == "minecraft:sheep#wool_undercoat" {
+                            part.inflate(0.02);
+                            part.set_cull_back();
+                        }
                         layers.insert(
                             k.trim_start_matches("minecraft:").to_owned(),
                             Arc::new(part),

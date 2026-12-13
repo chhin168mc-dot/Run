@@ -1,0 +1,500 @@
+diff --git a/crates/nokor-client/src/game/interface/hud_room.rs b/crates/nokor-client/src/game/interface/hud_room.rs
+index c0cb9b1..58c0550 100644
+--- a/crates/nokor-client/src/game/interface/hud_room.rs
++++ b/crates/nokor-client/src/game/interface/hud_room.rs
+@@ -107,6 +107,15 @@ impl Game<'_> {
+         [0.0; 4]
+     }
+ 
++    #[cfg(target_os = "android")]
++    fn android_os_insets(&self, batch: &HudBatch) -> [f32; 4] {
++        os_insets_for_batch(
++            [batch.width, batch.height],
++            batch.scale,
++            nokor_client::android::safe_insets(),
++        )
++    }
++
+     #[cfg(target_os = "android")]
+     fn menu_margins(&self, batch: &HudBatch, editing: bool) -> [f32; 4] {
+         use nokor_client::android_display::{DisplayOption as D, interface_safe_zone};
+@@ -118,19 +127,21 @@ impl Game<'_> {
+                 D::InterfaceVertical.value(&self.settings),
+             ]
+         };
+-        interface_safe_zone([batch.width, batch.height], margins)
++        let user = interface_safe_zone([batch.width, batch.height], margins);
++        max_insets(user, self.android_os_insets(batch))
+     }
+ 
+     #[cfg(target_os = "android")]
+     pub(super) fn button_safe_insets(&self, batch: &HudBatch) -> [f32; 4] {
+         use nokor_client::android_display::{DisplayOption as D, interface_safe_zone};
+-        interface_safe_zone(
++        let user = interface_safe_zone(
+             [batch.width, batch.height],
+             [
+                 D::ButtonsHorizontal.value(&self.settings),
+                 D::ButtonsVertical.value(&self.settings),
+             ],
+-        )
++        );
++        max_insets(user, self.android_os_insets(batch))
+     }
+ 
+     /// Rebase the pointer when the menu opens, closes, or changes size.
+@@ -246,13 +257,14 @@ impl Game<'_> {
+         #[cfg(target_os = "android")]
+         {
+             use nokor_client::android_display::{DisplayOption as D, safe_zone};
+-            safe_zone(
++            let user = safe_zone(
+                 [batch.width, batch.height],
+                 [
+                     D::SafeHorizontal.value(&self.settings),
+                     D::SafeVertical.value(&self.settings),
+                 ],
+-            )
++            );
++            max_insets(user, self.android_os_insets(batch))
+         }
+         #[cfg(not(target_os = "android"))]
+         {
+@@ -399,3 +411,45 @@ impl Game<'_> {
+         }
+     }
+ }
++
++#[cfg(any(target_os = "android", test))]
++fn os_insets_for_batch(size: [f32; 2], scale: f32, px: [u32; 4]) -> [f32; 4] {
++    let scale = scale.max(0.01);
++    let [left, top, right, bottom] = px.map(|v| (v as f32 / scale).ceil());
++    let max_x = (size[0] * 0.25).floor().max(0.0);
++    let max_y = (size[1] * 0.25).floor().max(0.0);
++    [
++        left.min(max_x),
++        top.min(max_y),
++        right.min(max_x),
++        bottom.min(max_y),
++    ]
++}
++
++#[cfg(any(target_os = "android", test))]
++fn max_insets(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
++    [
++        a[0].max(b[0]),
++        a[1].max(b[1]),
++        a[2].max(b[2]),
++        a[3].max(b[3]),
++    ]
++}
++
++#[cfg(test)]
++mod android_inset_tests {
++    use super::*;
++
++    #[test]
++    fn visible_status_bar_and_cutout_push_buttons_clear() {
++        // 2400x1080 landscape @ scale 3.0 -> 800x360 GUI px, with 90px left
++        // camera cutout and 96px visible top status bar.
++        let os = os_insets_for_batch([800.0, 360.0], 3.0, [90, 96, 0, 0]);
++        assert_eq!(os, [30.0, 32.0, 0.0, 0.0]);
++        let combined = max_insets([0.0, 0.0, 0.0, 0.0], os);
++        assert_eq!(combined, [30.0, 32.0, 0.0, 0.0]);
++        // Malformed large OS inset never shrinks the viewport below half.
++        let clamped = os_insets_for_batch([800.0, 360.0], 3.0, [9999, 9999, 0, 0]);
++        assert_eq!(clamped, [200.0, 90.0, 0.0, 0.0]);
++    }
++}
+diff --git a/crates/nokor-client/src/mobs.rs b/crates/nokor-client/src/mobs.rs
+index 5b3e31c..7559f19 100644
+--- a/crates/nokor-client/src/mobs.rs
++++ b/crates/nokor-client/src/mobs.rs
+@@ -478,6 +478,15 @@ impl MobTypes {
+                         if culls_back_faces(k) {
+                             part.set_cull_back();
+                         }
++                        // `SheepWoolUndercoatLayer` shares exact coordinates with
++                        // `sheep#main` (`CubeDeformation.NONE`). A tiny watertight
++                        // inflation and back-face culling keep dyed wool on the
++                        // head, neck, and sheared body from z-fighting or bleeding
++                        // through transparent face texels on mobile GPUs.
++                        if k == "minecraft:sheep#wool_undercoat" {
++                            part.inflate(0.02);
++                            part.set_cull_back();
++                        }
+                         layers.insert(
+                             k.trim_start_matches("minecraft:").to_owned(),
+                             Arc::new(part),
+diff --git a/crates/nokor-client/src/mobs/model.rs b/crates/nokor-client/src/mobs/model.rs
+index 0a03bfa..504bb27 100644
+--- a/crates/nokor-client/src/mobs/model.rs
++++ b/crates/nokor-client/src/mobs/model.rs
+@@ -144,6 +144,55 @@ impl Part {
+             child.set_cull_back();
+         }
+     }
++
++    /// Expands every baked cuboid (6 consecutive faces) uniformly outward by
++    /// `amount` model units (`1/16` block), keeping corners watertight and
++    /// axis-aligned normals unchanged — matching `CubeDeformation(amount)`.
++    pub(super) fn inflate(&mut self, amount: f32) {
++        if amount != 0.0 {
++            let mut cubes = self.polygons.chunks_exact_mut(6);
++            for cube in &mut cubes {
++                let mut lo = [f32::INFINITY; 3];
++                let mut hi = [f32::NEG_INFINITY; 3];
++                for poly in cube.iter() {
++                    for v in poly.vertices {
++                        for axis in 0..3 {
++                            lo[axis] = lo[axis].min(v[axis]);
++                            hi[axis] = hi[axis].max(v[axis]);
++                        }
++                    }
++                }
++                let mid = [
++                    (lo[0] + hi[0]) * 0.5,
++                    (lo[1] + hi[1]) * 0.5,
++                    (lo[2] + hi[2]) * 0.5,
++                ];
++                for poly in cube.iter_mut() {
++                    for v in &mut poly.vertices {
++                        for axis in 0..3 {
++                            if v[axis] < mid[axis] {
++                                v[axis] -= amount;
++                            } else if v[axis] > mid[axis] {
++                                v[axis] += amount;
++                            } else {
++                                v[axis] += poly.normal[axis] * amount;
++                            }
++                        }
++                    }
++                }
++            }
++            for poly in cubes.into_remainder() {
++                for v in &mut poly.vertices {
++                    for axis in 0..3 {
++                        v[axis] += poly.normal[axis] * amount;
++                    }
++                }
++            }
++        }
++        for child in &mut self.children {
++            child.inflate(amount);
++        }
++    }
+     pub(super) fn parse(name: &str, v: &Value) -> Self {
+         let pose: Vec<f32> = v["pose"]
+             .as_array()
+@@ -217,3 +266,36 @@ impl Part {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn inflate_expands_cuboid_watertight_keeping_axis_normals() {
++        let mut part = Part {
++            name: "head".into(),
++            pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
++            polygons: vec![
++                // -X, +X, -Y, +Y, -Z, +Z faces of a [-3..3, -4..2, -6..2] head box
++                Polygon { normal: [-1.0, 0.0, 0.0], vertices: [[-3.0, -4.0, -6.0, 0.0, 0.0], [-3.0, 2.0, -6.0, 0.0, 1.0], [-3.0, 2.0, 2.0, 1.0, 1.0], [-3.0, -4.0, 2.0, 1.0, 0.0]], cull_back: false },
++                Polygon { normal: [1.0, 0.0, 0.0], vertices: [[3.0, -4.0, -6.0, 0.0, 0.0], [3.0, 2.0, -6.0, 0.0, 1.0], [3.0, 2.0, 2.0, 1.0, 1.0], [3.0, -4.0, 2.0, 1.0, 0.0]], cull_back: false },
++                Polygon { normal: [0.0, -1.0, 0.0], vertices: [[-3.0, -4.0, -6.0, 0.0, 0.0], [3.0, -4.0, -6.0, 1.0, 0.0], [3.0, -4.0, 2.0, 1.0, 1.0], [-3.0, -4.0, 2.0, 0.0, 1.0]], cull_back: false },
++                Polygon { normal: [0.0, 1.0, 0.0], vertices: [[-3.0, 2.0, -6.0, 0.0, 0.0], [3.0, 2.0, -6.0, 1.0, 0.0], [3.0, 2.0, 2.0, 1.0, 1.0], [-3.0, 2.0, 2.0, 0.0, 1.0]], cull_back: false },
++                Polygon { normal: [0.0, 0.0, -1.0], vertices: [[-3.0, -4.0, -6.0, 0.0, 0.0], [3.0, -4.0, -6.0, 1.0, 0.0], [3.0, 2.0, -6.0, 1.0, 1.0], [-3.0, 2.0, -6.0, 0.0, 1.0]], cull_back: false },
++                Polygon { normal: [0.0, 0.0, 1.0], vertices: [[-3.0, -4.0, 2.0, 0.0, 0.0], [3.0, -4.0, 2.0, 1.0, 0.0], [3.0, 2.0, 2.0, 1.0, 1.0], [-3.0, 2.0, 2.0, 0.0, 1.0]], cull_back: false },
++            ],
++            children: Vec::new(),
++        };
++        part.inflate(0.02);
++        part.set_cull_back();
++        for poly in &part.polygons {
++            assert!(poly.cull_back);
++            for v in poly.vertices {
++                assert!(v[0] == -3.02 || v[0] == 3.02);
++                assert!(v[1] == -4.02 || v[1] == 2.02);
++                assert!(v[2] == -6.02 || v[2] == 2.02);
++            }
++        }
++    }
++}
+diff --git a/crates/nokor-client/src/mobs/render.rs b/crates/nokor-client/src/mobs/render.rs
+index 2edf4bf..6bc72fb 100644
+--- a/crates/nokor-client/src/mobs/render.rs
++++ b/crates/nokor-client/src/mobs/render.rs
+@@ -2276,7 +2276,16 @@ fn render_visible(
+     let draw_body = |out: &mut Vec<Vertex>, skin: &mut Option<&mut super::skin::Skin>| {
+         // A player or mannequin whose skin has no atlas sprite (an evicted or
+         // never stored download) draws with its default skin, not invisibly.
+-        let drawn = sprite(texture).or_else(|| Some((texture, atlas(texture)?)));
++        let drawn = sprite(texture)
++            .or_else(|| Some((texture, atlas(texture)?)))
++            .or_else(|| {
++                if m.species() == Species::Sheep && m.is_baby() {
++                    let fallback = "entity/sheep/sheep";
++                    sprite(fallback).or_else(|| Some((fallback, atlas(fallback)?)))
++                } else {
++                    None
++                }
++            });
+         let uv = drawn.map(|(_, uv)| uv).or_else(|| {
+             if avatar(m) {
+                 atlas(&m.kind.texture)
+@@ -3869,6 +3878,21 @@ mod scroll_tests {
+                 layer("sheep#wool", "entity/sheep/sheep_wool")
+             ]
+         );
++        // The loaded undercoat layer stays strictly outside `sheep#main` and
++        // culls back faces so dyed head/body wool never z-fights.
++        let main = kind.model.children.iter().find(|c| c.name == "head");
++        let undercoat = kind
++            .layer("sheep#wool_undercoat")
++            .and_then(|p| p.children.iter().find(|c| c.name == "head"));
++        if let (Some(main_head), Some(under_head)) = (main, undercoat) {
++            assert!(under_head.polygons.iter().all(|p| p.cull_back));
++            for (mp, up) in main_head.polygons.iter().zip(&under_head.polygons) {
++                for (mv, uv) in mp.vertices.iter().zip(&up.vertices) {
++                    let delta = (0..3).map(|i| (uv[i] - mv[i]).abs()).fold(0.0f32, f32::max);
++                    assert!(delta >= 0.019, "undercoat head vertex must sit outside main head");
++                }
++            }
++        }
+     }
+ 
+     /// `anim::Poses` keys parts by a hash of their name: within any vanilla model, two
+diff --git a/packaging/android/java/io/github/juanluci/nokor/DisplayPreferences.java b/packaging/android/java/io/github/juanluci/nokor/DisplayPreferences.java
+index d7a41be..d30ecba 100644
+--- a/packaging/android/java/io/github/juanluci/nokor/DisplayPreferences.java
++++ b/packaging/android/java/io/github/juanluci/nokor/DisplayPreferences.java
+@@ -102,14 +102,29 @@ final class DisplayPreferences {
+         WindowManager.LayoutParams attrs = window.getAttributes();
+         Rect frame;
+         DisplayCutout notch = null;
++        int[] visibleBars = new int[4];
+         if (Build.VERSION.SDK_INT >= 30) {
+             WindowMetrics metrics = activity.getWindowManager().getCurrentWindowMetrics();
+             frame = metrics.getBounds();
+-            notch = metrics.getWindowInsets().getDisplayCutout();
++            WindowInsets insets = window.getDecorView().getRootWindowInsets();
++            if (insets == null) {
++                insets = metrics.getWindowInsets();
++            }
++            notch = insets.getDisplayCutout();
++            if (attrs.width == WindowManager.LayoutParams.MATCH_PARENT
++                    && attrs.height == WindowManager.LayoutParams.MATCH_PARENT) {
++                android.graphics.Insets bars = insets.getInsets(
++                        WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
++                visibleBars[0] = bars.left;
++                visibleBars[1] = bars.top;
++                visibleBars[2] = bars.right;
++                visibleBars[3] = bars.bottom;
++            }
+         } else {
+             Point size = new Point();
+             activity.getWindowManager().getDefaultDisplay().getRealSize(size);
+             frame = new Rect(0, 0, size.x, size.y);
++            WindowInsets insets = window.getDecorView().getRootWindowInsets();
+             if (Build.VERSION.SDK_INT >= 29) {
+                 notch = activity.getWindowManager().getDefaultDisplay().getCutout();
+             } else if (Build.VERSION.SDK_INT == 28) {
+@@ -118,7 +133,6 @@ final class DisplayPreferences {
+                     lastDisplayRotation = displayRotation;
+                     api28Cutout = null;
+                 }
+-                WindowInsets insets = window.getDecorView().getRootWindowInsets();
+                 // Once cropped, the window's insets cease to include the strip it removed.
+                 if (insets != null && attrs.width == WindowManager.LayoutParams.MATCH_PARENT
+                         && attrs.height == WindowManager.LayoutParams.MATCH_PARENT) {
+@@ -126,16 +140,29 @@ final class DisplayPreferences {
+                 }
+                 notch = api28Cutout;
+             }
++            if (insets != null && attrs.width == WindowManager.LayoutParams.MATCH_PARENT
++                    && attrs.height == WindowManager.LayoutParams.MATCH_PARENT) {
++                visibleBars[0] = insets.getSystemWindowInsetLeft();
++                visibleBars[1] = insets.getSystemWindowInsetTop();
++                visibleBars[2] = insets.getSystemWindowInsetRight();
++            }
+         }
+-        int[] safe = notch == null ? new int[4] : new int[] {
++        int[] cutoutSafe = notch == null ? new int[4] : new int[] {
+                 notch.getSafeInsetLeft(), notch.getSafeInsetTop(),
+                 notch.getSafeInsetRight(), notch.getSafeInsetBottom()
+         };
++        int[] safe = new int[] {
++                Math.max(cutoutSafe[0], visibleBars[0]),
++                Math.max(cutoutSafe[1], visibleBars[1]),
++                Math.max(cutoutSafe[2], visibleBars[2]),
++                Math.max(cutoutSafe[3], visibleBars[3])
++        };
+         int width = frame.width(), height = frame.height();
+         if (width <= 0 || height <= 0) return;
+         Rect area = new Rect(0, 0, width, height);
+-        if (cutout == 1 && safe[0] + safe[2] < width && safe[1] + safe[3] < height) {
+-            area.set(safe[0], safe[1], width - safe[2], height - safe[3]);
++        if (cutout == 1 && cutoutSafe[0] + cutoutSafe[2] < width
++                && cutoutSafe[1] + cutoutSafe[3] < height) {
++            area.set(cutoutSafe[0], cutoutSafe[1], width - cutoutSafe[2], height - cutoutSafe[3]);
+         }
+         if (aspectWidth > 0 && aspectHeight > 0) {
+             boolean portrait = height > width;
+diff --git a/packaging/android/java/io/github/juanluci/nokor/NokorActivity.java b/packaging/android/java/io/github/juanluci/nokor/NokorActivity.java
+index d89ded3..82d35ad 100644
+--- a/packaging/android/java/io/github/juanluci/nokor/NokorActivity.java
++++ b/packaging/android/java/io/github/juanluci/nokor/NokorActivity.java
+@@ -74,6 +74,17 @@ import javax.crypto.spec.GCMParameterSpec;
+  */
+ public class NokorActivity extends NativeActivity {
+     private DisplayPreferences displayPreferences;
++    private final Runnable rehideSystemBars = new Runnable() {
++        @Override
++        public void run() {
++            if (hasWindowFocus()) {
++                hideSystemBars();
++                if (displayPreferences != null) {
++                    displayPreferences.layout();
++                }
++            }
++        }
++    };
+     private static final int PICK_FILE = 1;
+     /** Nokor Android's folder picked: its worlds and packs come over (NokorImport). */
+     private static final int PICK_NOKOR = 2;
+@@ -209,12 +220,13 @@ public class NokorActivity extends NativeActivity {
+         // Made here, on the UI thread: the game reads and writes it from its own.
+         clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+         // As games do: watching, a controller or a benchmark can go minutes without a touch.
+-        getWindow().addFlags(
+-                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+-                        | WindowManager.LayoutParams.FLAG_FULLSCREEN
+-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
++        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+         if (Build.VERSION.SDK_INT >= 30) {
+             getWindow().setDecorFitsSystemWindows(false);
++        } else {
++            getWindow().addFlags(
++                    WindowManager.LayoutParams.FLAG_FULLSCREEN
++                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+         }
+         // A NativeActivity's window counts as drawn at once, so the system's starting window (the
+         // app icon) went and the screen behind showed until the game's first frame: the window
+@@ -238,8 +250,9 @@ public class NokorActivity extends NativeActivity {
+         }, 10000);
+         if (Build.VERSION.SDK_INT >= 28) {
+             WindowManager.LayoutParams attributes = getWindow().getAttributes();
+-            attributes.layoutInDisplayCutoutMode =
+-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
++            attributes.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
++                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
++                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+             getWindow().setAttributes(attributes);
+         }
+         if (Build.VERSION.SDK_INT >= 28) {
+@@ -247,32 +260,39 @@ public class NokorActivity extends NativeActivity {
+                     new View.OnApplyWindowInsetsListener() {
+                         @Override
+                         public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
++                            displayPreferences.layout();
+                             view.post(() -> displayPreferences.layout());
+                             if (Build.VERSION.SDK_INT >= 30) {
+-                                onImeHeight(insets.getInsets(WindowInsets.Type.ime()).bottom);
+-                                // The keyboard brings the navigation bar back, and it stayed
+-                                // after the keyboard went: home sat beside the chat's keys.
+-                                if (insets.isVisible(WindowInsets.Type.navigationBars())
+-                                        || insets.isVisible(WindowInsets.Type.statusBars())) {
++                                int imeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
++                                onImeHeight(imeBottom);
++                                // Re-hide bars whenever ColorOS/OEM surfaces them while focused
++                                // and the on-screen keyboard is closed.
++                                if (imeBottom == 0
++                                        && (insets.isVisible(WindowInsets.Type.navigationBars())
++                                        || insets.isVisible(WindowInsets.Type.statusBars()))) {
+                                     hideSystemBars();
+-                                    view.post(new Runnable() {
+-                                        @Override
+-                                        public void run() {
+-                                            hideSystemBars();
+-                                        }
+-                                    });
++                                    view.removeCallbacks(rehideSystemBars);
++                                    view.post(rehideSystemBars);
++                                    view.postDelayed(rehideSystemBars, 200);
+                                 }
+                             } else {
+-                                view.post(new Runnable() {
+-                                    @Override
+-                                    public void run() {
+-                                        hideSystemBars();
+-                                    }
+-                                });
++                                view.removeCallbacks(rehideSystemBars);
++                                view.post(rehideSystemBars);
+                             }
+                             return view.onApplyWindowInsets(insets);
+                         }
+                     });
++        } else {
++            decor.setOnSystemUiVisibilityChangeListener(
++                    new View.OnSystemUiVisibilityChangeListener() {
++                        @Override
++                        public void onSystemUiVisibilityChange(int visibility) {
++                            if ((visibility & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) {
++                                hideSystemBars();
++                            }
++                            displayPreferences.layout();
++                        }
++                    });
+         }
+         hideSystemBars();
+     }
+@@ -319,11 +339,22 @@ public class NokorActivity extends NativeActivity {
+         getWindow().getDecorView().post(() -> displayPreferences.layout());
+     }
+ 
++    @Override
++    public void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        hideSystemBars();
++        displayPreferences.layout();
++    }
++
+     @Override
+     public void onWindowFocusChanged(boolean hasFocus) {
+         super.onWindowFocusChanged(hasFocus);
++        View decor = getWindow().getDecorView();
++        decor.removeCallbacks(rehideSystemBars);
+         if (hasFocus) {
+             hideSystemBars();
++            displayPreferences.layout();
++            decor.postDelayed(rehideSystemBars, 180);
+         }
+     }
+ 
+@@ -1102,19 +1133,20 @@ public class NokorActivity extends NativeActivity {
+ 
+     @SuppressWarnings("deprecation")
+     void hideSystemBars() {
+-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+         if (Build.VERSION.SDK_INT >= 30) {
++            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+             getWindow().setDecorFitsSystemWindows(false);
+             WindowInsetsController controller = getWindow().getInsetsController();
+             if (controller == null) {
+                 controller = getWindow().getDecorView().getWindowInsetsController();
+             }
+             if (controller != null) {
+-                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                 controller.setSystemBarsBehavior(
+                         WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
++                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+             }
+         } else {
++            getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+             getWindow().getDecorView().setSystemUiVisibility(
+                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                             | View.SYSTEM_UI_FLAG_FULLSCREEN

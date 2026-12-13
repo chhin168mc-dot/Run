@@ -144,6 +144,55 @@ impl Part {
             child.set_cull_back();
         }
     }
+
+    /// Expands every baked cuboid (6 consecutive faces) uniformly outward by
+    /// `amount` model units (`1/16` block), keeping corners watertight and
+    /// axis-aligned normals unchanged — matching `CubeDeformation(amount)`.
+    pub(super) fn inflate(&mut self, amount: f32) {
+        if amount != 0.0 {
+            let mut cubes = self.polygons.chunks_exact_mut(6);
+            for cube in &mut cubes {
+                let mut lo = [f32::INFINITY; 3];
+                let mut hi = [f32::NEG_INFINITY; 3];
+                for poly in cube.iter() {
+                    for v in poly.vertices {
+                        for axis in 0..3 {
+                            lo[axis] = lo[axis].min(v[axis]);
+                            hi[axis] = hi[axis].max(v[axis]);
+                        }
+                    }
+                }
+                let mid = [
+                    (lo[0] + hi[0]) * 0.5,
+                    (lo[1] + hi[1]) * 0.5,
+                    (lo[2] + hi[2]) * 0.5,
+                ];
+                for poly in cube.iter_mut() {
+                    for v in &mut poly.vertices {
+                        for axis in 0..3 {
+                            if v[axis] < mid[axis] {
+                                v[axis] -= amount;
+                            } else if v[axis] > mid[axis] {
+                                v[axis] += amount;
+                            } else {
+                                v[axis] += poly.normal[axis] * amount;
+                            }
+                        }
+                    }
+                }
+            }
+            for poly in cubes.into_remainder() {
+                for v in &mut poly.vertices {
+                    for axis in 0..3 {
+                        v[axis] += poly.normal[axis] * amount;
+                    }
+                }
+            }
+        }
+        for child in &mut self.children {
+            child.inflate(amount);
+        }
+    }
     pub(super) fn parse(name: &str, v: &Value) -> Self {
         let pose: Vec<f32> = v["pose"]
             .as_array()
@@ -214,6 +263,39 @@ impl Part {
             pose: p,
             polygons,
             children,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inflate_expands_cuboid_watertight_keeping_axis_normals() {
+        let mut part = Part {
+            name: "head".into(),
+            pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+            polygons: vec![
+                // -X, +X, -Y, +Y, -Z, +Z faces of a [-3..3, -4..2, -6..2] head box
+                Polygon { normal: [-1.0, 0.0, 0.0], vertices: [[-3.0, -4.0, -6.0, 0.0, 0.0], [-3.0, 2.0, -6.0, 0.0, 1.0], [-3.0, 2.0, 2.0, 1.0, 1.0], [-3.0, -4.0, 2.0, 1.0, 0.0]], cull_back: false },
+                Polygon { normal: [1.0, 0.0, 0.0], vertices: [[3.0, -4.0, -6.0, 0.0, 0.0], [3.0, 2.0, -6.0, 0.0, 1.0], [3.0, 2.0, 2.0, 1.0, 1.0], [3.0, -4.0, 2.0, 1.0, 0.0]], cull_back: false },
+                Polygon { normal: [0.0, -1.0, 0.0], vertices: [[-3.0, -4.0, -6.0, 0.0, 0.0], [3.0, -4.0, -6.0, 1.0, 0.0], [3.0, -4.0, 2.0, 1.0, 1.0], [-3.0, -4.0, 2.0, 0.0, 1.0]], cull_back: false },
+                Polygon { normal: [0.0, 1.0, 0.0], vertices: [[-3.0, 2.0, -6.0, 0.0, 0.0], [3.0, 2.0, -6.0, 1.0, 0.0], [3.0, 2.0, 2.0, 1.0, 1.0], [-3.0, 2.0, 2.0, 0.0, 1.0]], cull_back: false },
+                Polygon { normal: [0.0, 0.0, -1.0], vertices: [[-3.0, -4.0, -6.0, 0.0, 0.0], [3.0, -4.0, -6.0, 1.0, 0.0], [3.0, 2.0, -6.0, 1.0, 1.0], [-3.0, 2.0, -6.0, 0.0, 1.0]], cull_back: false },
+                Polygon { normal: [0.0, 0.0, 1.0], vertices: [[-3.0, -4.0, 2.0, 0.0, 0.0], [3.0, -4.0, 2.0, 1.0, 0.0], [3.0, 2.0, 2.0, 1.0, 1.0], [-3.0, 2.0, 2.0, 0.0, 1.0]], cull_back: false },
+            ],
+            children: Vec::new(),
+        };
+        part.inflate(0.02);
+        part.set_cull_back();
+        for poly in &part.polygons {
+            assert!(poly.cull_back);
+            for v in poly.vertices {
+                assert!(v[0] == -3.02 || v[0] == 3.02);
+                assert!(v[1] == -4.02 || v[1] == 2.02);
+                assert!(v[2] == -6.02 || v[2] == 2.02);
+            }
         }
     }
 }
