@@ -681,7 +681,7 @@ impl Default for Settings {
             resolution_scale_percent: default_res_scale(),
             virtual_mouse_sensitivity: 1.0,
             virtual_mouse_pointer_scale: default_pointer_scale(),
-            crosshair_gestures: false,
+            crosshair_gestures: true,
             attack_button_look: true,
             gyroscope: false,
             gyro_sensitivity: 1.0,

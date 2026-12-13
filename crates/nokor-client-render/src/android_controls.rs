@@ -920,7 +920,7 @@ impl TouchControls {
                 },
                 _,
             )) = self.fingers.remove(&id)
-                && (!self.crosshair() || self.settings.crosshair_gestures)
+                && self.world_gestures()
                 && !dragged
                 && since.elapsed() < HOLD_DELAY
             {
@@ -1149,12 +1149,17 @@ impl TouchControls {
     pub fn take_tap(&mut self) -> Option<bool> {
         self.pending_tap.take()
     }
+    /// A finger on the world taps (use, or hit a mob) and holds (mine, hit) in every mode, the crosshair's
+    /// too: holding the screen mines at the `+` without the PRI button.
+    fn world_gestures(&self) -> bool {
+        true
+    }
     pub fn poll_state(&mut self) -> PadState {
         let mut state = self.state().merge(&std::mem::take(&mut self.pending));
         self.aim = self.tap_aim.take();
         self.holding_use = false;
         self.holding = false;
-        if !self.crosshair() || self.settings.crosshair_gestures {
+        if self.world_gestures() {
             for (role, point) in self.fingers.values_mut() {
                 if let Role::Look {
                     start: _,

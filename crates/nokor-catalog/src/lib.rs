@@ -69,15 +69,25 @@ pub fn search(
             // Left out first, then paged: a page that lost all its rows would look like the end.
             let mut query = Query::new(text, Kind::Mod);
             query.limit = usize::MAX;
-            Ok(Registry
-                .search(&query)?
-                .into_iter()
-                .filter(|p| p.support().installable())
-                .filter(|p| NATIVE_MODS_BUILD || !is_native_mod(p))
-                .filter(|p| !hidden_native_mod(p))
-                .skip(offset)
-                .take(limit)
-                .collect())
+            // Nokor's registry first. When it has nothing to list (not published, out of reach), the
+            // shelf is Modrinth's, as in other launchers: search, pick, install.
+            match Registry.search(&query) {
+                Ok(found) if !found.is_empty() => Ok(found
+                    .into_iter()
+                    .filter(|p| p.support().installable())
+                    .filter(|p| NATIVE_MODS_BUILD || !is_native_mod(p))
+                    .filter(|p| !hidden_native_mod(p))
+                    .skip(offset)
+                    .take(limit)
+                    .collect()),
+                _ => {
+                    let mut query = Query::new(text, Kind::Mod);
+                    query.everything = everything;
+                    query.offset = offset;
+                    query.limit = limit;
+                    Modrinth.search(&query)
+                }
+            }
         }
         Shelf::ResourcePacks => {
             let mut query = Query::new(text, Kind::ResourcePack);
