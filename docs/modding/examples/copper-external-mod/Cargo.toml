@@ -1,0 +1,14 @@
+[package]
+name = "copper-external-mod"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nokor-mod-api = { path = "../../../../crates/nokor-mod-api" }
+
+# Standalone external mod compiled to mod.wasm (PC + Android compatible).
+[workspace]

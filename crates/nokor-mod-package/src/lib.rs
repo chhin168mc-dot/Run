@@ -39,7 +39,7 @@ pub mod sdk;
 pub mod selection;
 
 pub use content::Content;
-pub use manifest::{Capability, Manifest, Package, find};
+pub use manifest::{Capability, Manifest, Package, find, find_external};
 /// A build's surface (`surface.json`) and a mod's uses table: the SDK's records the fit test
 /// compares.
 #[cfg(feature = "prebuilt")]

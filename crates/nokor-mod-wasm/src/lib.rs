@@ -484,16 +484,25 @@ pub fn load_installed(
     let mod_list = nokor_mod_package::mod_list::ModList::load(game_dir);
     let memory_cap_mib = mod_list.wasm_memory_cap();
     let enabled = mod_list.enabled;
+    let disabled = mod_list.disabled;
+    let external_dir = game_dir.join(nokor_mod_package::mod_list::EXTERNAL_DIR);
     let mut refused: Vec<_> = nokor_mod_package::selection::package_errors(
-        nokor_mod_package::find(&game_dir.join(nokor_mod_package::mod_list::DIR))
-            .into_iter()
-            .chain(nokor_mod_package::find(
-                &game_dir.join(nokor_mod_package::mod_list::NATIVE_DIR),
-            ))
-            .chain(dev.iter().cloned()),
+        nokor_mod_package::manifest::find_external(&external_dir),
     )
     .into_iter()
-    .filter(|(id, _)| enabled.contains(id) || !dev.is_empty())
+    .filter(|(id, _)| !disabled.contains(id))
+    .chain(
+        nokor_mod_package::selection::package_errors(
+            nokor_mod_package::find(&game_dir.join(nokor_mod_package::mod_list::DIR))
+                .into_iter()
+                .chain(nokor_mod_package::find(
+                    &game_dir.join(nokor_mod_package::mod_list::NATIVE_DIR),
+                ))
+                .chain(dev.iter().cloned()),
+        )
+        .into_iter()
+        .filter(|(id, _)| enabled.contains(id) || !dev.is_empty()),
+    )
     .map(|(id, why)| (id, Refusal::Package(why)))
     .collect();
     let native: Vec<_> =
@@ -552,6 +561,10 @@ pub fn load_installed(
                 .map(|exe| exe.with_file_name("nokor-wasm-std.wasm"))
                 .into_iter()
                 .chain(private.map(|private| private.join("nokor-wasm-std.wasm")))
+                .chain([
+                    game_dir.join("nokor-wasm-std.wasm"),
+                    external_dir.join("nokor-wasm-std.wasm"),
+                ])
                 .find_map(|path| std::fs::read(path).ok());
             load_available_std(
                 std.as_deref(),

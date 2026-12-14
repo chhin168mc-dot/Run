@@ -6,6 +6,7 @@
 mod native_libraries;
 pub use native_libraries::{GAME_BUILD_ID, Opened, RUSTC_VERSION, main, open, packages_beside};
 
+pub mod external_mods;
 mod loading;
 pub use loading::{code_runtime, load_code, main_with};
 
@@ -17,6 +18,9 @@ pub use nokor_guest_stack::prepare_main as prepare_main_stack;
 /// the starts that call it.
 pub fn exit_if_compile_child() {
     nokor_guest_stack::prepare_main();
+    if let Some(code) = nokor_mod_wasm::compile_child(std::env::args_os().skip(1)) {
+        std::process::exit(code);
+    }
 }
 
 /// A typed API-point listener supplied by generated native startup.

@@ -1452,6 +1452,23 @@ pub fn find(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// External mod packages in `mods/`: `.hmod`, `.zip`, and unpacked mod folders with `nokor-mod.toml`.
+pub fn find_external(dir: &Path) -> Vec<PathBuf> {
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut found: Vec<PathBuf> = read
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.extension().is_some_and(|e| e == "hmod" || e == "zip")
+                || p.join(MANIFEST).is_file()
+        })
+        .collect();
+    found.sort();
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

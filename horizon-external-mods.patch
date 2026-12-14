@@ -1,0 +1,467 @@
+diff --git a/crates/nokor-client/src/game/modding/mods/mod.rs b/crates/nokor-client/src/game/modding/mods/mod.rs
+index 695b8a4..7126c6a 100644
+--- a/crates/nokor-client/src/game/modding/mods/mod.rs
++++ b/crates/nokor-client/src/game/modding/mods/mod.rs
+@@ -1705,8 +1705,9 @@ impl Game<'_> {
+     /// (`content_root`); native ones are built into the game (`native_hooks.rs`). Unsupported
+     /// files get the same unreadable-file row as any other invalid package.
+     pub(super) fn start_mods(&mut self) {
+-        let dir = Self::game_dir().join(mod_list::DIR);
+-        let mut paths = nokor_mod_package::find(&dir);
++        let game_dir = Self::game_dir();
++        let mut paths = nokor_mod_package::find_external(&game_dir.join(mod_list::EXTERNAL_DIR));
++        paths.extend(nokor_mod_package::find(&game_dir.join(mod_list::DIR)));
+         paths.retain(|p| !self.mods.dev.contains(p));
+         paths.extend(self.mods.dev.iter().cloned());
+         let (mut content_ids, mut live_ids) = Default::default();
+diff --git a/crates/nokor-client/src/game/nokor/world_content.rs b/crates/nokor-client/src/game/nokor/world_content.rs
+index c69b7e3..27e7a19 100644
+--- a/crates/nokor-client/src/game/nokor/world_content.rs
++++ b/crates/nokor-client/src/game/nokor/world_content.rs
+@@ -327,12 +327,18 @@ pub(super) fn start_set(
+     enabled: &BTreeSet<String>,
+     dev: &[PathBuf],
+ ) -> BTreeSet<String> {
+-    use nokor_mod_package::{Capability, Package, find, mod_list::DIR};
+-    let mut paths = find(&game_dir.join(DIR));
+-    paths.retain(|p| !dev.contains(p));
+-    paths.extend(dev.iter().cloned());
++    use nokor_mod_package::{Capability, Package, find, find_external, mod_list::{DIR, EXTERNAL_DIR, ModList}};
++    let disabled = ModList::load(game_dir).disabled;
++    let external_dir = game_dir.join(EXTERNAL_DIR);
++    let mut paths: Vec<(std::path::PathBuf, bool)> = find_external(&external_dir)
++        .into_iter()
++        .map(|p| (p, true))
++        .chain(find(&game_dir.join(DIR)).into_iter().map(|p| (p, false)))
++        .collect();
++    paths.retain(|(p, _)| !dev.contains(p));
++    paths.extend(dev.iter().cloned().map(|p| (p, false)));
+     let (mut installed, mut turned_on) = (BTreeSet::new(), BTreeSet::new());
+-    for path in &paths {
++    for (path, from_external) in &paths {
+         let Ok(package) = Package::read(path) else {
+             continue;
+         };
+@@ -348,7 +354,7 @@ pub(super) fn start_set(
+             continue;
+         }
+         installed.insert(m.id.clone());
+-        if enabled.contains(&m.id) || dev.contains(path) {
++        if (*from_external && !disabled.contains(&m.id)) || enabled.contains(&m.id) || dev.contains(path) {
+             turned_on.insert(m.id.clone());
+         }
+     }
+diff --git a/crates/nokor-mod-host/Cargo.toml b/crates/nokor-mod-host/Cargo.toml
+index 05ad34e..a35b427 100644
+--- a/crates/nokor-mod-host/Cargo.toml
++++ b/crates/nokor-mod-host/Cargo.toml
+@@ -15,6 +15,7 @@ nokor-guest-stack = { path = "../nokor-guest-stack" }
+ nokor-client = { path = "../nokor-client", default-features = false }
+ 
+ nokor-mod-package = { path = "../nokor-mod-package", default-features = false, features = ["index"] }
++nokor-mod-wasm = { path = "../nokor-mod-wasm" }
+ mod-api = { package = "nokor-mod-api", path = "../nokor-mod-api" }
+ 
+ log = "0.4"
+diff --git a/crates/nokor-mod-host/src/lib.rs b/crates/nokor-mod-host/src/lib.rs
+index ffa9d63..448bf90 100644
+--- a/crates/nokor-mod-host/src/lib.rs
++++ b/crates/nokor-mod-host/src/lib.rs
+@@ -6,6 +6,7 @@
+ mod native_libraries;
+ pub use native_libraries::{GAME_BUILD_ID, Opened, RUSTC_VERSION, main, open, packages_beside};
+ 
++pub mod external_mods;
+ mod loading;
+ pub use loading::{code_runtime, load_code, main_with};
+ 
+@@ -17,6 +18,9 @@ pub use nokor_guest_stack::prepare_main as prepare_main_stack;
+ /// the starts that call it.
+ pub fn exit_if_compile_child() {
+     nokor_guest_stack::prepare_main();
++    if let Some(code) = nokor_mod_wasm::compile_child(std::env::args_os().skip(1)) {
++        std::process::exit(code);
++    }
+ }
+ 
+ /// A typed API-point listener supplied by generated native startup.
+diff --git a/crates/nokor-mod-host/src/loading.rs b/crates/nokor-mod-host/src/loading.rs
+index 396a2b3..00e6ee1 100644
+--- a/crates/nokor-mod-host/src/loading.rs
++++ b/crates/nokor-mod-host/src/loading.rs
+@@ -1,9 +1,11 @@
+-//! Installed native code loading. Nokor runs no WebAssembly mods (2026-11-20, as Sunrise): a
+-//! package with wasm code is left out, and the Mods page says why (`code_runtime`).
++//! Installed native + external WebAssembly mod code loading above the engine (`docs/layers.md`).
++//!
++//! Scans `<game_dir>/mods/` and `<game_dir>/nokor-mods/` via `external_mods` + `nokor_mod_wasm`,
++//! resolves dependency order alongside compiled-in native mods, and installs all `ModEntry` hooks
++//! before the engine seals.
++
+ use mod_api::__private::game::Fields;
+-/// The packages left out because their code is WebAssembly, by id (`load_code`).
+-static WASM_REFUSED: std::sync::OnceLock<std::collections::BTreeSet<String>> =
+-    std::sync::OnceLock::new();
++
+ /// Load installed native code, register its dependency-ordered entries,
+ /// and start the engine. Keep the validated startup lease alive for the whole run.
+ pub fn main_with(
+@@ -55,16 +57,15 @@ pub fn main_with(
+     );
+ }
+ 
+-/// The installed code in one dependency order, installed for dispatch: `mods` (the native entries
+-/// built in, or the native libraries Nokor's Android start opened, android_lib.rs) and
+-/// `slots`, their typed listeners. What `entry::start` loads, from `main_with` and from that start.
++/// The installed native + external WebAssembly code in one dependency order, installed for
++/// dispatch: `mods` (built-in native entries or Android native libraries), `slots` (their typed
++/// listeners), plus external `.wasm` / `.hmod` mods scanned from `mods/` and `nokor-mods/`.
+ pub fn load_code(
+     mods: Vec<mod_api::ModEntry>,
+     slots: &[crate::SlotListener],
+     native: &nokor_mod_package::runtime::Runtime,
+     launch: &nokor_mod_package::selection::LaunchArguments,
+ ) -> (Vec<&'static str>, ()) {
+-    // One installed dispatch order; ties retain bundle order.
+     let code_manifests: Vec<_> = native
+         .packages()
+         .iter()
+@@ -76,6 +77,7 @@ pub fn load_code(
+         mods.len(),
+         "loaded code has checked manifests"
+     );
++
+     let side = launch.installation_side();
+     let declared: Vec<_> = code_manifests
+         .iter()
+@@ -92,8 +94,30 @@ pub fn load_code(
+             dependencies,
+         })
+         .collect();
+-    let code_ids: std::collections::HashSet<_> =
+-        mods.iter().map(|entry| entry.fields().id).collect();
++
++    // Scan `<game_dir>/mods/` and `<game_dir>/nokor-mods/` for external WebAssembly mods.
++    let wasm_loaded = crate::external_mods::load_external_mods(launch);
++
++    let mut all_entries = mods;
++    let mut active_wasm_manifests = Vec::new();
++    let mut seen_code_ids: std::collections::HashSet<String> = all_entries
++        .iter()
++        .map(|entry| entry.fields().id.to_owned())
++        .collect();
++    for (entry, manifest) in wasm_loaded.mods.into_iter().zip(wasm_loaded.manifests) {
++        if seen_code_ids.insert(manifest.id.clone()) {
++            all_entries.push(entry);
++            active_wasm_manifests.push(manifest);
++        } else {
++            log::warn!(
++                "Horizon external mod `{}` skipped because a native mod with that id is already active",
++                manifest.id
++            );
++        }
++    }
++
++    let code_ids: std::collections::HashSet<&'static str> =
++        all_entries.iter().map(|entry| entry.fields().id).collect();
+     let settings = nokor_mod_package::mod_list::ModList::load(&launch.context.game_dir);
+     let content: Vec<_> = nokor_mod_package::selection::content_packages(
+         &launch.context.game_dir,
+@@ -101,33 +125,23 @@ pub fn load_code(
+         &launch.context.dev_mods,
+     )
+     .collect();
+-    // A package whose code is WebAssembly loads neither its code nor its content: its content
+-    // leans on that code (its recipe types, its block entities).
+-    let wasm: std::collections::BTreeSet<String> = content
+-        .iter()
+-        .map(|source| &source.package.manifest)
+-        .filter(|manifest| manifest.wasm.is_some() && manifest.native.is_none())
+-        .map(|manifest| manifest.id.clone())
+-        .collect();
+-    for id in &wasm {
+-        log::warn!("Nokor: {id} is a WebAssembly mod, which Nokor no longer runs; left out");
+-    }
+-    let _ = WASM_REFUSED.set(wasm);
++
+     let manifests: Vec<_> = code_manifests
+         .iter()
+         .copied()
++        .chain(active_wasm_manifests.iter())
+         .chain(
+             content
+                 .iter()
+                 .filter(|source| {
+                     let manifest = &source.package.manifest;
+-                    let code = manifest.native.is_some() || manifest.wasm.is_some();
+-                    (!code || !code_ids.contains(manifest.id.as_str()))
++                    !code_ids.contains(manifest.id.as_str())
+                         && !wasm_refused(&manifest.id)
+                 })
+                 .map(|source| &source.package.manifest),
+         )
+         .collect();
++
+     let order = nokor_mod_package::dependencies::Overrides::read(
+         &launch
+             .context
+@@ -147,9 +161,11 @@ pub fn load_code(
+         nokor_client::logging::flush();
+         std::process::exit(1);
+     });
++
+     for warning in &order.warnings {
+         log::warn!("Nokor: {warning}");
+     }
++
+     // What every level.dat this game saves records (`fml.LoadingModList`).
+     nokor_client::save::level_mods::set_loaded(Some(
+         order
+@@ -162,18 +178,20 @@ pub fn load_code(
+             })
+             .collect(),
+     ));
+-    let mut entries: std::collections::BTreeMap<_, _> = mods
++
++    let mut entries: std::collections::BTreeMap<_, _> = all_entries
+         .into_iter()
+         .map(|entry| (entry.fields().id, entry))
+         .collect();
+-    let mods: Vec<_> = order
++    let ordered_mods: Vec<_> = order
+         .order
+         .into_iter()
+         .filter(|&i| code_ids.contains(manifests[i].id.as_str()))
+         .map(|i| entries.remove(manifests[i].id.as_str()).unwrap())
+         .collect();
+-    let ids: Vec<_> = mods.iter().map(|entry| entry.fields().id).collect();
+-    mod_api::__private::install(mods.into());
++    let ids: Vec<_> = ordered_mods.iter().map(|entry| entry.fields().id).collect();
++    mod_api::__private::install(ordered_mods.into());
++
+     for &id in &ids {
+         for slot in slots.iter().filter(|slot| slot.id() == id) {
+             if let Err(error) = mod_points::register(slot) {
+@@ -183,28 +201,19 @@ pub fn load_code(
+             }
+         }
+     }
++
+     (ids, ())
+ }
+ 
+-/// The code runtime's services for `entry::start`: no WebAssembly runtime to start, and the Mods
+-/// page's reason for a package `load_code` left out for its wasm code.
++/// The WebAssembly + native code runtime services for `entry::start`.
+ pub fn code_runtime() -> nokor_client::entry::CodeRuntime {
+     nokor_client::entry::CodeRuntime {
+-        initialize: |_| {},
+-        refusal: |id| {
+-            wasm_refused(id).then(|| {
+-                nokor_client::text::Text::translate_with_fallback(
+-                    "nokor.mods.wasm_removed",
+-                    "WebAssembly mods no longer run in Nokor: this one needs a native or content-only version.",
+-                    &[],
+-                )
+-                .plain()
+-            })
+-        },
++        initialize: |inventory| nokor_mod_wasm::initialize(inventory),
++        refusal: |id| nokor_mod_wasm::refusal(id).map(|why| why.to_string()),
+         startup_refused: wasm_refused,
+     }
+ }
+ 
+ fn wasm_refused(id: &str) -> bool {
+-    WASM_REFUSED.get().is_some_and(|ids| ids.contains(id))
++    nokor_mod_wasm::refusal(id).is_some()
+ }
+diff --git a/crates/nokor-mod-package/src/lib.rs b/crates/nokor-mod-package/src/lib.rs
+index e3e5bc9..86fcb5e 100644
+--- a/crates/nokor-mod-package/src/lib.rs
++++ b/crates/nokor-mod-package/src/lib.rs
+@@ -39,7 +39,7 @@ pub mod sdk;
+ pub mod selection;
+ 
+ pub use content::Content;
+-pub use manifest::{Capability, Manifest, Package, find};
++pub use manifest::{Capability, Manifest, Package, find, find_external};
+ /// A build's surface (`surface.json`) and a mod's uses table: the SDK's records the fit test
+ /// compares.
+ #[cfg(feature = "prebuilt")]
+diff --git a/crates/nokor-mod-package/src/manifest.rs b/crates/nokor-mod-package/src/manifest.rs
+index 0b59eb4..1327dd4 100644
+--- a/crates/nokor-mod-package/src/manifest.rs
++++ b/crates/nokor-mod-package/src/manifest.rs
+@@ -1452,6 +1452,23 @@ pub fn find(dir: &Path) -> Vec<PathBuf> {
+     found
+ }
+ 
++/// External mod packages in `mods/`: `.hmod`, `.zip`, and unpacked mod folders with `nokor-mod.toml`.
++pub fn find_external(dir: &Path) -> Vec<PathBuf> {
++    let Ok(read) = std::fs::read_dir(dir) else {
++        return Vec::new();
++    };
++    let mut found: Vec<PathBuf> = read
++        .flatten()
++        .map(|e| e.path())
++        .filter(|p| {
++            p.extension().is_some_and(|e| e == "hmod" || e == "zip")
++                || p.join(MANIFEST).is_file()
++        })
++        .collect();
++    found.sort();
++    found
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/nokor-mod-package/src/mod_list.rs b/crates/nokor-mod-package/src/mod_list.rs
+index 81a3091..e1d9941 100644
+--- a/crates/nokor-mod-package/src/mod_list.rs
++++ b/crates/nokor-mod-package/src/mod_list.rs
+@@ -14,6 +14,9 @@ pub const FILE: &str = "nokor-mods.txt";
+ const WASM_MEMORY_CAP: &str = "wasm.memory_cap_mib";
+ /// The folder holding `.hmod` files, beside `options.txt`.
+ pub const DIR: &str = "nokor-mods";
++
++/// Standard external drop-in mods folder beside `options.txt` (`mods/`).
++pub const EXTERNAL_DIR: &str = "mods";
+ /// Where the launcher installs native mods (`<id>.hmod`), beside [`DIR`]. They run only in a
+ /// game the launcher built with them.
+ pub const NATIVE_DIR: &str = "nokor-native-mods";
+diff --git a/crates/nokor-mod-package/src/selection.rs b/crates/nokor-mod-package/src/selection.rs
+index f3a4915..cea318f 100644
+--- a/crates/nokor-mod-package/src/selection.rs
++++ b/crates/nokor-mod-package/src/selection.rs
+@@ -4,7 +4,8 @@ pub use context::{Argument, LaunchArguments, MissingValue, ModSelectionContext,
+ 
+ use crate::{
+     Package, find,
+-    mod_list::{DIR, NATIVE_DIR},
++    manifest::find_external,
++    mod_list::{DIR, EXTERNAL_DIR, ModList, NATIVE_DIR},
+ };
+ use std::{
+     collections::BTreeSet,
+@@ -25,14 +26,23 @@ pub fn content_packages<'a>(
+     enabled: &'a BTreeSet<String>,
+     dev: &'a [PathBuf],
+ ) -> impl Iterator<Item = SelectedPackage> + 'a {
+-    let mut paths = find(&game_dir.join(DIR));
+-    paths.extend(find(&game_dir.join(NATIVE_DIR)));
+-    paths.retain(|path| !dev.contains(path));
+-    paths.extend(dev.iter().cloned());
+-    paths.into_iter().filter_map(move |path| {
++    let disabled = ModList::load(game_dir).disabled;
++    let external_dir = game_dir.join(EXTERNAL_DIR);
++    let mut paths: Vec<(PathBuf, bool)> = find_external(&external_dir)
++        .into_iter()
++        .map(|path| (path, true))
++        .chain(find(&game_dir.join(DIR)).into_iter().map(|path| (path, false)))
++        .chain(find(&game_dir.join(NATIVE_DIR)).into_iter().map(|path| (path, false)))
++        .collect();
++    paths.retain(|(path, _)| !dev.contains(path));
++    paths.extend(dev.iter().cloned().map(|path| (path, false)));
++    paths.into_iter().filter_map(move |(path, from_external)| {
+         let package = Package::read(&path).ok()?;
+-        let selected =
+-            !package.is_native() && (enabled.contains(&package.manifest.id) || dev.contains(&path));
++        let id = &package.manifest.id;
++        let selected = !package.is_native()
++            && ((from_external && !disabled.contains(id))
++                || enabled.contains(id)
++                || dev.contains(&path));
+         selected.then_some(SelectedPackage { path, package })
+     })
+ }
+diff --git a/crates/nokor-mod-wasm/src/lib.rs b/crates/nokor-mod-wasm/src/lib.rs
+index 269e05d..31c6daa 100644
+--- a/crates/nokor-mod-wasm/src/lib.rs
++++ b/crates/nokor-mod-wasm/src/lib.rs
+@@ -484,16 +484,25 @@ pub fn load_installed(
+     let mod_list = nokor_mod_package::mod_list::ModList::load(game_dir);
+     let memory_cap_mib = mod_list.wasm_memory_cap();
+     let enabled = mod_list.enabled;
++    let disabled = mod_list.disabled;
++    let external_dir = game_dir.join(nokor_mod_package::mod_list::EXTERNAL_DIR);
+     let mut refused: Vec<_> = nokor_mod_package::selection::package_errors(
+-        nokor_mod_package::find(&game_dir.join(nokor_mod_package::mod_list::DIR))
+-            .into_iter()
+-            .chain(nokor_mod_package::find(
+-                &game_dir.join(nokor_mod_package::mod_list::NATIVE_DIR),
+-            ))
+-            .chain(dev.iter().cloned()),
++        nokor_mod_package::manifest::find_external(&external_dir),
+     )
+     .into_iter()
+-    .filter(|(id, _)| enabled.contains(id) || !dev.is_empty())
++    .filter(|(id, _)| !disabled.contains(id))
++    .chain(
++        nokor_mod_package::selection::package_errors(
++            nokor_mod_package::find(&game_dir.join(nokor_mod_package::mod_list::DIR))
++                .into_iter()
++                .chain(nokor_mod_package::find(
++                    &game_dir.join(nokor_mod_package::mod_list::NATIVE_DIR),
++                ))
++                .chain(dev.iter().cloned()),
++        )
++        .into_iter()
++        .filter(|(id, _)| enabled.contains(id) || !dev.is_empty()),
++    )
+     .map(|(id, why)| (id, Refusal::Package(why)))
+     .collect();
+     let native: Vec<_> =
+@@ -552,6 +561,10 @@ pub fn load_installed(
+                 .map(|exe| exe.with_file_name("nokor-wasm-std.wasm"))
+                 .into_iter()
+                 .chain(private.map(|private| private.join("nokor-wasm-std.wasm")))
++                .chain([
++                    game_dir.join("nokor-wasm-std.wasm"),
++                    external_dir.join("nokor-wasm-std.wasm"),
++                ])
+                 .find_map(|path| std::fs::read(path).ok());
+             load_available_std(
+                 std.as_deref(),
+diff --git a/crates/nokor-mod-wasm/src/runtime.rs b/crates/nokor-mod-wasm/src/runtime.rs
+index 9e76c22..42aa27a 100644
+--- a/crates/nokor-mod-wasm/src/runtime.rs
++++ b/crates/nokor-mod-wasm/src/runtime.rs
+@@ -191,12 +191,35 @@ pub(crate) fn engine_config() -> wasmtime::Config {
+     config.async_stack_size(
+         nokor_guest_stack::GUEST_STACK_BYTES + nokor_guest_stack::HOST_HEADROOM,
+     );
++    if std::env::var_os("NOKOR_WASM_PULLEY").is_some_and(|v| v == "1" || v == "true") {
++        configure_pulley(&mut config);
++    }
+     config
+ }
+ 
++fn configure_pulley(config: &mut wasmtime::Config) {
++    #[cfg(target_pointer_width = "64")]
++    let _ = config.target("pulley64");
++    #[cfg(target_pointer_width = "32")]
++    let _ = config.target("pulley32");
++}
++
+ pub(crate) fn engine() -> wasmtime::Result<Engine> {
+     let config = engine_config();
+-    let engine = Engine::new(&config)?;
++    let engine = match Engine::new(&config) {
++        Ok(engine) => engine,
++        #[cfg(target_os = "android")]
++        Err(error) => {
++            log::warn!(
++                "Cranelift Wasmtime engine unavailable on Android ({error:#}); falling back to Pulley interpreter"
++            );
++            let mut pulley_config = engine_config();
++            configure_pulley(&mut pulley_config);
++            Engine::new(&pulley_config)?
++        }
++        #[cfg(not(target_os = "android"))]
++        Err(error) => return Err(error),
++    };
+     let weak = engine.weak();
+     std::thread::Builder::new()
+         .name("wasm epoch".into())

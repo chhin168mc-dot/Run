@@ -15,6 +15,7 @@ nokor-guest-stack = { path = "../nokor-guest-stack" }
 nokor-client = { path = "../nokor-client", default-features = false }
 
 nokor-mod-package = { path = "../nokor-mod-package", default-features = false, features = ["index"] }
+nokor-mod-wasm = { path = "../nokor-mod-wasm" }
 mod-api = { package = "nokor-mod-api", path = "../nokor-mod-api" }
 
 log = "0.4"

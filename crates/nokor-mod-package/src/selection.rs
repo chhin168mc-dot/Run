@@ -4,7 +4,8 @@ pub use context::{Argument, LaunchArguments, MissingValue, ModSelectionContext, 
 
 use crate::{
     Package, find,
-    mod_list::{DIR, NATIVE_DIR},
+    manifest::find_external,
+    mod_list::{DIR, EXTERNAL_DIR, ModList, NATIVE_DIR},
 };
 use std::{
     collections::BTreeSet,
@@ -25,14 +26,23 @@ pub fn content_packages<'a>(
     enabled: &'a BTreeSet<String>,
     dev: &'a [PathBuf],
 ) -> impl Iterator<Item = SelectedPackage> + 'a {
-    let mut paths = find(&game_dir.join(DIR));
-    paths.extend(find(&game_dir.join(NATIVE_DIR)));
-    paths.retain(|path| !dev.contains(path));
-    paths.extend(dev.iter().cloned());
-    paths.into_iter().filter_map(move |path| {
+    let disabled = ModList::load(game_dir).disabled;
+    let external_dir = game_dir.join(EXTERNAL_DIR);
+    let mut paths: Vec<(PathBuf, bool)> = find_external(&external_dir)
+        .into_iter()
+        .map(|path| (path, true))
+        .chain(find(&game_dir.join(DIR)).into_iter().map(|path| (path, false)))
+        .chain(find(&game_dir.join(NATIVE_DIR)).into_iter().map(|path| (path, false)))
+        .collect();
+    paths.retain(|(path, _)| !dev.contains(path));
+    paths.extend(dev.iter().cloned().map(|path| (path, false)));
+    paths.into_iter().filter_map(move |(path, from_external)| {
         let package = Package::read(&path).ok()?;
-        let selected =
-            !package.is_native() && (enabled.contains(&package.manifest.id) || dev.contains(&path));
+        let id = &package.manifest.id;
+        let selected = !package.is_native()
+            && ((from_external && !disabled.contains(id))
+                || enabled.contains(id)
+                || dev.contains(&path));
         selected.then_some(SelectedPackage { path, package })
     })
 }

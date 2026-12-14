@@ -1,0 +1,11 @@
+id = "copper_external_mod"
+name = "Copper External Mod"
+version = "0.1.0"
+description = "Demonstrates custom blocks, items, events, and commands loaded dynamically from mods/ via WebAssembly (PC & Android)."
+authors = ["Horizon Modding Example"]
+license = "MIT"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+# Note: `cargo nokor-mod build --wasm` automatically populates `[wasm]` with sha512 and toolchain.

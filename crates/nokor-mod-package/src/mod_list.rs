@@ -14,6 +14,9 @@ pub const FILE: &str = "nokor-mods.txt";
 const WASM_MEMORY_CAP: &str = "wasm.memory_cap_mib";
 /// The folder holding `.hmod` files, beside `options.txt`.
 pub const DIR: &str = "nokor-mods";
+
+/// Standard external drop-in mods folder beside `options.txt` (`mods/`).
+pub const EXTERNAL_DIR: &str = "mods";
 /// Where the launcher installs native mods (`<id>.hmod`), beside [`DIR`]. They run only in a
 /// game the launcher built with them.
 pub const NATIVE_DIR: &str = "nokor-native-mods";

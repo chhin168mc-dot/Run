@@ -327,12 +327,18 @@ pub(super) fn start_set(
     enabled: &BTreeSet<String>,
     dev: &[PathBuf],
 ) -> BTreeSet<String> {
-    use nokor_mod_package::{Capability, Package, find, mod_list::DIR};
-    let mut paths = find(&game_dir.join(DIR));
-    paths.retain(|p| !dev.contains(p));
-    paths.extend(dev.iter().cloned());
+    use nokor_mod_package::{Capability, Package, find, find_external, mod_list::{DIR, EXTERNAL_DIR, ModList}};
+    let disabled = ModList::load(game_dir).disabled;
+    let external_dir = game_dir.join(EXTERNAL_DIR);
+    let mut paths: Vec<(std::path::PathBuf, bool)> = find_external(&external_dir)
+        .into_iter()
+        .map(|p| (p, true))
+        .chain(find(&game_dir.join(DIR)).into_iter().map(|p| (p, false)))
+        .collect();
+    paths.retain(|(p, _)| !dev.contains(p));
+    paths.extend(dev.iter().cloned().map(|p| (p, false)));
     let (mut installed, mut turned_on) = (BTreeSet::new(), BTreeSet::new());
-    for path in &paths {
+    for (path, from_external) in &paths {
         let Ok(package) = Package::read(path) else {
             continue;
         };
@@ -348,7 +354,7 @@ pub(super) fn start_set(
             continue;
         }
         installed.insert(m.id.clone());
-        if enabled.contains(&m.id) || dev.contains(path) {
+        if (*from_external && !disabled.contains(&m.id)) || enabled.contains(&m.id) || dev.contains(path) {
             turned_on.insert(m.id.clone());
         }
     }

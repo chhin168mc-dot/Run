@@ -1705,8 +1705,9 @@ impl Game<'_> {
     /// (`content_root`); native ones are built into the game (`native_hooks.rs`). Unsupported
     /// files get the same unreadable-file row as any other invalid package.
     pub(super) fn start_mods(&mut self) {
-        let dir = Self::game_dir().join(mod_list::DIR);
-        let mut paths = nokor_mod_package::find(&dir);
+        let game_dir = Self::game_dir();
+        let mut paths = nokor_mod_package::find_external(&game_dir.join(mod_list::EXTERNAL_DIR));
+        paths.extend(nokor_mod_package::find(&game_dir.join(mod_list::DIR)));
         paths.retain(|p| !self.mods.dev.contains(p));
         paths.extend(self.mods.dev.iter().cloned());
         let (mut content_ids, mut live_ids) = Default::default();

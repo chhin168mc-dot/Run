@@ -191,12 +191,35 @@ pub(crate) fn engine_config() -> wasmtime::Config {
     config.async_stack_size(
         nokor_guest_stack::GUEST_STACK_BYTES + nokor_guest_stack::HOST_HEADROOM,
     );
+    if std::env::var_os("NOKOR_WASM_PULLEY").is_some_and(|v| v == "1" || v == "true") {
+        configure_pulley(&mut config);
+    }
     config
+}
+
+fn configure_pulley(config: &mut wasmtime::Config) {
+    #[cfg(target_pointer_width = "64")]
+    let _ = config.target("pulley64");
+    #[cfg(target_pointer_width = "32")]
+    let _ = config.target("pulley32");
 }
 
 pub(crate) fn engine() -> wasmtime::Result<Engine> {
     let config = engine_config();
-    let engine = Engine::new(&config)?;
+    let engine = match Engine::new(&config) {
+        Ok(engine) => engine,
+        #[cfg(target_os = "android")]
+        Err(error) => {
+            log::warn!(
+                "Cranelift Wasmtime engine unavailable on Android ({error:#}); falling back to Pulley interpreter"
+            );
+            let mut pulley_config = engine_config();
+            configure_pulley(&mut pulley_config);
+            Engine::new(&pulley_config)?
+        }
+        #[cfg(not(target_os = "android"))]
+        Err(error) => return Err(error),
+    };
     let weak = engine.weak();
     std::thread::Builder::new()
         .name("wasm epoch".into())

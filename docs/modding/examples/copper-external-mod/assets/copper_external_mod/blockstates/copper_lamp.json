@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "copper_external_mod:block/copper_lamp" }
+  }
+}
