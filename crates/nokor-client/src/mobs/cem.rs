@@ -350,6 +350,7 @@ pub fn rule_index(rules: &[Rule], m: &Mob) -> f32 {
 /// The CEM model names with a layer key of their own; any other name `n` is `n#main`.
 const LAYERS: &[(&str, &str)] = &[
     ("sheep_wool", "sheep#wool"),
+    ("sheep_wool_undercoat", "sheep#wool_undercoat"),
     ("creeper_charge", "creeper#armor"),
     ("slime_outer", "slime#outer"),
     ("drowned_outer", "drowned#outer"),
@@ -475,6 +476,7 @@ fn vanilla_part(model: &str, part: &str) -> String {
             | "pig_saddle"
             | "sheep"
             | "sheep_wool"
+            | "sheep_wool_undercoat"
             | "polar_bear"
             | "panda"
             | "turtle"
@@ -670,6 +672,9 @@ impl CemLayer {
             vanilla: &|p| vanilla_part(&model, p),
             ids: &ids,
         };
+        if name == "sheep_wool_undercoat" {
+            out.set_cull_back();
+        }
         let animation = super::cem_anim::compile_animation(name, &names, &entries, rules);
         Self {
             model: Arc::new(out),
@@ -1719,5 +1724,18 @@ mod tests {
             }
         }
         assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    #[test]
+    fn sheep_wool_undercoat_maps_to_vanilla_layer_and_quadruped_bones() {
+        assert_eq!(layer_key("sheep_wool_undercoat"), "sheep#wool_undercoat");
+        assert_eq!(
+            vanilla_part("sheep_wool_undercoat", "leg1"),
+            "right_hind_leg"
+        );
+        assert_eq!(
+            vanilla_part("sheep_wool_undercoat", "leg4"),
+            "left_front_leg"
+        );
     }
 }

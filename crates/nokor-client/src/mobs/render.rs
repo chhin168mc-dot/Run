@@ -1965,6 +1965,12 @@ pub fn drawn_textures(m: &Mob, data: &MobData) -> Vec<String> {
     let cem_key = cem_key(&model_key);
     let mut names = Vec::new();
     push(&mut names, cem.layer(cem_key), texture.into_owned());
+    if m.species() == Species::Sheep && m.is_baby() {
+        names.push("entity/sheep/sheep".to_owned());
+        if !m.extra.sheared {
+            names.push("entity/sheep/sheep_wool".to_owned());
+        }
+    }
     let mut all_layers = layers(m, m.age as f32);
     if m.species() == Species::Warden {
         for (model, texture, _) in super::warden::emissive_layers(m, 0.0) {
@@ -2106,6 +2112,12 @@ fn report_unknown_hidden_part(kind: &str, name: &str) {
     }
 }
 
+fn baby_sheep_fallback_scale() -> glam::Mat4 {
+    glam::Mat4::from_translation(glam::Vec3::new(0.0, 1.501, 0.0))
+        * glam::Mat4::from_scale(glam::Vec3::splat(0.5))
+        * glam::Mat4::from_translation(glam::Vec3::new(0.0, -1.501, 0.0))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_visible(
     m: &Mob,
@@ -2125,27 +2137,13 @@ fn render_visible(
     let extra = if layers_shown(m) { extra } else { &[] };
     let overlay = u32::from(red_overlay(m));
     let s = anim::state(m, alpha);
-    let (model_key, texture) = body(m);
+    let (mut model_key, mut vanilla_texture) = body(m);
     // The packs' custom entity models replace a layer's parts and maybe its texture. The read
     // guard, not a clone of the Arc: one uncontended lock per mob, nothing else without a pack.
     let cem = data
         .cem
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let cem_key = cem_key(&model_key);
-    let custom_body = cem.layer(cem_key);
-    let body_animation = custom_body.and_then(|c| c.animation.as_ref());
-    let model = match custom_body {
-        Some(custom) => custom.model.clone(),
-        // 3D skin layers: the player's own outer layer, one slab per painted
-        // texel (`mobs::skin_layers`), in place of the flat inflated box.
-        None => m
-            .skin_3d
-            .clone()
-            .or_else(|| m.kind.layer(&model_key).cloned())
-            .unwrap_or_else(|| m.kind.model.clone()),
-    };
-    let texture = cem_texture(custom_body, &texture, atlas);
     // OptiFine random textures and ETF blinking: the sprite a texture draws with instead, when
     // the atlas has it: the variant the mob wears, then its blink frame while it blinks (or
     // sleeps). The texture keeps its name for everything else.
@@ -2176,6 +2174,38 @@ fn render_visible(
         let name = frame.or(variant)?;
         Some((name, atlas(name)?))
     };
+    // When a pack omits `entity/sheep/sheep_baby`, swap both model and texture
+    // atomically to adult `sheep#main` + `entity/sheep/sheep` scaled 0.5x around
+    // the feet rather than mapping adult 64x32 UVs onto 26.3 `sheep_baby#main`.
+    let mut base = base;
+    let mut body_adult_fallback = false;
+    if m.species() == Species::Sheep
+        && m.is_baby()
+        && cem.layer(cem_key(&model_key)).is_none()
+        && sprite(&vanilla_texture).is_none()
+        && atlas(&vanilla_texture).is_none()
+        && m.kind.layer("sheep#main").is_some()
+        && (sprite("entity/sheep/sheep").is_some() || atlas("entity/sheep/sheep").is_some())
+    {
+        model_key = "sheep#main".into();
+        vanilla_texture = "entity/sheep/sheep".into();
+        base *= baby_sheep_fallback_scale();
+        body_adult_fallback = true;
+    }
+    let cem_key = cem_key(&model_key);
+    let custom_body = cem.layer(cem_key);
+    let body_animation = custom_body.and_then(|c| c.animation.as_ref());
+    let model = match custom_body {
+        Some(custom) => custom.model.clone(),
+        // 3D skin layers: the player's own outer layer, one slab per painted
+        // texel (`mobs::skin_layers`), in place of the flat inflated box.
+        None => m
+            .skin_3d
+            .clone()
+            .or_else(|| m.kind.layer(&model_key).cloned())
+            .unwrap_or_else(|| m.kind.model.clone()),
+    };
+    let texture = cem_texture(custom_body, &vanilla_texture, atlas);
     // OptiFine emissive overlays: the drawn sprite's `_e`, at full brightness with the model's
     // shading, as OptiFine draws them.
     let emissive = data
@@ -2221,6 +2251,25 @@ fn render_visible(
         if let Some(kind) = layer.texture.strip_prefix(OWN_EQUIPMENT) {
             let kind = kind.to_owned();
             own_equipment(m, layer, &kind, &equipment);
+        }
+    }
+    let mut wool_only_adult_fallback = false;
+    if m.species() == Species::Sheep && m.is_baby() {
+        for layer in &mut all_layers {
+            if layer.model == "sheep_baby#wool"
+                && cem.layer(&layer.model).is_none()
+                && sprite(&layer.texture).is_none()
+                && atlas(&layer.texture).is_none()
+                && m.kind.layer("sheep#wool").is_some()
+                && (sprite("entity/sheep/sheep_wool").is_some()
+                    || atlas("entity/sheep/sheep_wool").is_some())
+            {
+                layer.model = "sheep#wool".into();
+                layer.texture = "entity/sheep/sheep_wool".into();
+                if !body_adult_fallback {
+                    wool_only_adult_fallback = true;
+                }
+            }
         }
     }
     // The GPU path takes the whole mob or none of it, so its draws keep their
@@ -2276,16 +2325,7 @@ fn render_visible(
     let draw_body = |out: &mut Vec<Vertex>, skin: &mut Option<&mut super::skin::Skin>| {
         // A player or mannequin whose skin has no atlas sprite (an evicted or
         // never stored download) draws with its default skin, not invisibly.
-        let drawn = sprite(texture)
-            .or_else(|| Some((texture, atlas(texture)?)))
-            .or_else(|| {
-                if m.species() == Species::Sheep && m.is_baby() {
-                    let fallback = "entity/sheep/sheep";
-                    sprite(fallback).or_else(|| Some((fallback, atlas(fallback)?)))
-                } else {
-                    None
-                }
-            });
+        let drawn = sprite(texture).or_else(|| Some((texture, atlas(texture)?)));
         let uv = drawn.map(|(_, uv)| uv).or_else(|| {
             if avatar(m) {
                 atlas(&m.kind.texture)
@@ -2414,12 +2454,17 @@ fn render_visible(
             Some(_) => 0,
             None => overlay,
         };
+        let layer_base = if wool_only_adult_fallback && layer.model == "sheep#wool" {
+            base * baby_sheep_fallback_scale()
+        } else {
+            base
+        };
         let start = out.len();
         let first_job = skin.as_deref().map(|skin| skin.frame.jobs.len());
         put(
             &mut skin,
             &part,
-            base,
+            layer_base,
             &layer_poses,
             uv,
             layer.scroll,
@@ -2432,7 +2477,7 @@ fn render_visible(
             put(
                 &mut skin,
                 &part,
-                base,
+                layer_base,
                 &layer_poses,
                 glow,
                 layer.scroll,
@@ -3889,10 +3934,19 @@ mod scroll_tests {
             for (mp, up) in main_head.polygons.iter().zip(&under_head.polygons) {
                 for (mv, uv) in mp.vertices.iter().zip(&up.vertices) {
                     let delta = (0..3).map(|i| (uv[i] - mv[i]).abs()).fold(0.0f32, f32::max);
-                    assert!(delta >= 0.019, "undercoat head vertex must sit outside main head");
+                    assert!(delta >= 0.055, "undercoat head vertex must sit outside main head");
                 }
             }
         }
+    }
+
+    #[test]
+    fn baby_sheep_fallback_scale_keeps_feet_on_ground() {
+        let m = baby_sheep_fallback_scale();
+        let feet = m.transform_point3(glam::Vec3::new(0.0, 1.501, 0.0));
+        assert!((feet.y - 1.501).abs() < 1.0e-5);
+        let top = m.transform_point3(glam::Vec3::new(0.0, 0.501, 0.0));
+        assert!((top.y - 1.001).abs() < 1.0e-5);
     }
 
     /// `anim::Poses` keys parts by a hash of their name: within any vanilla model, two

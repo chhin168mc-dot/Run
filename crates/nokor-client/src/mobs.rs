@@ -484,7 +484,7 @@ impl MobTypes {
                         // head, neck, and sheared body from z-fighting or bleeding
                         // through transparent face texels on mobile GPUs.
                         if k == "minecraft:sheep#wool_undercoat" {
-                            part.inflate(0.02);
+                            part.inflate(0.06);
                             part.set_cull_back();
                         }
                         layers.insert(
