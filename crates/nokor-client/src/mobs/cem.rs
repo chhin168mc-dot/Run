@@ -667,14 +667,14 @@ impl CemLayer {
             entries.push((bone.name.clone(), target, p.animations.as_slice()));
             node.children.push(bone);
         }
+        if name == "sheep_wool_undercoat" {
+            out.set_cull_back();
+        }
         let names = super::cem_anim::Names {
             model: &out,
             vanilla: &|p| vanilla_part(&model, p),
             ids: &ids,
         };
-        if name == "sheep_wool_undercoat" {
-            out.set_cull_back();
-        }
         let animation = super::cem_anim::compile_animation(name, &names, &entries, rules);
         Self {
             model: Arc::new(out),
