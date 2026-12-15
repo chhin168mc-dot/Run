@@ -1108,23 +1108,39 @@ fn hub_launcher_button(dx: f32, dy: f32, dw: f32) -> Option<[f32; 4]> {
 }
 
 fn button(b: &mut HudBatch, a: &HudAtlas, label: &str, x: f32, y: f32, w: f32) {
+    let active = label.ends_with('*') || label == "F3 ON";
     if !crate::android_controls::theme_button(
         b,
         a,
         "button",
         [x, y, w, 20.0],
-        false,
+        active,
         u32::MAX,
         true,
     ) {
-        b.fill(a, x, y, w, 20.0, rgba(16, 18, 24, 180));
+        let sprite = if active && a.sprites.contains_key("gui/sprites/widget/button_highlighted") {
+            "gui/sprites/widget/button_highlighted"
+        } else {
+            "gui/sprites/widget/button"
+        };
+        if a.sprites.contains_key(sprite) {
+            crate::ui::nine_slice(b, a, sprite, x, y, w, 20.0, u32::MAX);
+        } else {
+            b.fill(a, x, y, w, 20.0, rgba(16, 18, 24, 180));
+        }
     }
-    let text_x = if label == "..." {
-        x + (w - HudBatch::text_width(a, label)) * 0.5
+    let width = HudBatch::text_width(a, label);
+    let text_color = if active {
+        rgba(255, 255, 160, 255)
     } else {
-        x + 4.0
+        u32::MAX
     };
-    b.text(a, label, text_x, y + 6.0, rgba(245, 245, 245, 255), true);
+    let start = b.vertices.len();
+    b.text(a, label, x + (w - width) * 0.5, y + 6.0, text_color, true);
+    let scale = ((w - 6.0).max(1.0) / width.max(1.0)).min(1.0);
+    if scale < 1.0 {
+        b.scale_since(start, x + w * 0.5, y + 10.0, scale, scale);
+    }
 }
 
 /// Whether a physical left click takes part in the pad's utility buttons
@@ -2819,19 +2835,62 @@ impl TouchUi {
                 )
             };
             if settings.control_style == ControlStyle::Mcpe {
-                ui.fill(
-                    bx,
-                    by,
-                    bw,
-                    bh,
-                    color::with_alpha(rgba(16, 18, 24, 180), bubble_alpha),
+                let (gx, gy, gw, gh) = (3.0, 3.0 + self.utility_offset_y, 33.0, 20.0);
+                let tint = color::with_alpha(u32::MAX, bubble_alpha);
+                if !crate::android_controls::theme_button(
+                    ui.batch,
+                    ui.atlas,
+                    "button",
+                    [gx, gy, gw, gh],
+                    self.floating_menu,
+                    tint,
+                    true,
+                ) {
+                    let sprite = if self.floating_menu
+                        && ui
+                            .atlas
+                            .sprites
+                            .contains_key("gui/sprites/widget/button_highlighted")
+                    {
+                        "gui/sprites/widget/button_highlighted"
+                    } else {
+                        "gui/sprites/widget/button"
+                    };
+                    if ui.atlas.sprites.contains_key(sprite) {
+                        crate::ui::nine_slice(ui.batch, ui.atlas, sprite, gx, gy, gw, gh, tint);
+                    } else {
+                        ui.fill(
+                            bx,
+                            by,
+                            bw,
+                            bh,
+                            color::with_alpha(rgba(16, 18, 24, 180), bubble_alpha),
+                        );
+                    }
+                }
+                let icon_s = bh * 0.8;
+                let ix = bx + (bw - icon_s) * 0.5;
+                let iy = by + (bh - icon_s) * 0.5;
+                ui.icon(
+                    Icon::NokorLogo,
+                    ix + gui_unit,
+                    iy + gui_unit,
+                    icon_s,
+                    color::with_alpha(rgba(63, 63, 63, 255), bubble_alpha),
                 );
                 ui.icon(
                     Icon::NokorLogo,
-                    bx + bw * 0.25,
-                    by + bh * 0.1,
-                    bh * 0.8,
-                    color::with_alpha(text_c, bubble_alpha),
+                    ix,
+                    iy,
+                    icon_s,
+                    color::with_alpha(
+                        if self.floating_menu {
+                            rgba(255, 255, 160, 255)
+                        } else {
+                            rgba(255, 255, 255, 255)
+                        },
+                        bubble_alpha,
+                    ),
                 );
             } else {
                 ui.rounded(
