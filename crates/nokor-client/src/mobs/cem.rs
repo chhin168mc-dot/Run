@@ -11,15 +11,16 @@
 //! leggings.
 //!
 //! Built when the packs load; a mob's draw only swaps the layer's part tree. Without CEM files
-//! or old mob textures ([`LEGACY`]) every model stays vanilla's, and a file no layer uses isn't parsed.
+//! or old mob textures ([`LEGACY`]) every model stays vanilla's, and a file no layer uses isn't
+//! parsed.
 //!
 //! The seam with random entity textures (ETF): a `.jem`'s own `texture` replaces the layer's
 //! vanilla texture name, and the random texture lookup then gets that name. Variants without
 //! rules (`green2.png` beside `green.png`) follow it; a `.properties` with rules for it is not
 //! matched yet, because the random-texture picks are made for the vanilla names. That half
-//! belongs with random textures. The `.jem` texture paints the layer the file is for, not the overlays drawn on that layer's model (a wolf's
-//! collar, a spider's eyes, the cracks on a wolf's armour): those keep their textures over the
-//! new geometry.
+//! belongs with random textures. The `.jem` texture paints the layer the file is for, not the
+//! overlays drawn on that layer's model (a wolf's collar, a spider's eyes, the cracks on a wolf's
+//! armour): those keep their textures over the new geometry.
 
 use super::{Mob, MobType, Part, Polygon, Species};
 use nokor_assets::resource_source::ResourceSource;
@@ -154,7 +155,7 @@ impl CemModels {
             if rules.iter().any(|r| !r.blocks.is_empty()) {
                 standing_species.push(kind.to_owned());
             }
-            let mut layer = CemLayer::build(part, jem, name, &rules);
+            let mut layer = CemLayer::build(part, jem, name, &key, &rules);
             // A fallback onto another layer (the cat's collar from `cat`) takes the geometry
             // only: the layer keeps its own texture.
             let own_layers = layer_keys(name);
@@ -423,6 +424,7 @@ const FALLBACKS: &[(&str, &str)] = &[
     ("player_slim", "player"),
     ("salmon_large", "salmon"),
     ("salmon_small", "salmon"),
+    ("sheep_wool_undercoat", "sheep"),
 ];
 
 /// The model `name` takes when it has no file: [`FALLBACKS`], or a baby's adult (`sheep_wool`
@@ -616,8 +618,15 @@ fn vanilla_part(model: &str, part: &str) -> String {
 impl CemLayer {
     /// `vanilla` reshaped by `jem`, the model `name`'s file, whose random-model `rules`
     /// feed the animations' `rule_index`.
-    fn build(vanilla: &Part, jem: &EntityModel, name: &str, rules: &[Rule]) -> Self {
+    fn build(
+        vanilla: &Part,
+        jem: &EntityModel,
+        name: &str,
+        target_key: &str,
+        rules: &[Rule],
+    ) -> Self {
         let model = name.replace("_baby", "");
+        let is_undercoat = target_key == "sheep#wool_undercoat";
         let mut out = vanilla.clone();
         let mut count = 0;
         let mut ids = HashMap::new();
@@ -648,7 +657,7 @@ impl CemLayer {
             } else {
                 p.part.clone()
             };
-            let bone = part(&p.bone, &mut count, &mut ids, &mut anchors);
+            let mut bone = part(&p.bone, &mut count, &mut ids, &mut anchors);
             let Some(node) = find_mut(&mut out, &target) else {
                 log::warn!("Nokor: custom entity model {name}: no part {}", p.part);
                 continue;
@@ -664,10 +673,13 @@ impl CemLayer {
             // `this` is the entry's own bone, replacing or attached ("current custom model",
             // `cem_animation.txt`); `part` the vanilla part it hangs on. Conquest's pig writes
             // `this.tx` = its `translate`: on the vanilla head that flung the head 7 px off.
+            if is_undercoat && name != "sheep_wool_undercoat" {
+                bone.inflate(0.06);
+            }
             entries.push((bone.name.clone(), target, p.animations.as_slice()));
             node.children.push(bone);
         }
-        if name == "sheep_wool_undercoat" {
+        if is_undercoat {
             out.set_cull_back();
         }
         let names = super::cem_anim::Names {
@@ -774,7 +786,9 @@ impl Legacy {
             }
             let tree = (**part).clone();
             let mut layer = match (jem, &rules) {
-                (Some(&(name, _, jem)), Some(rules)) => CemLayer::build(&tree, jem, name, rules),
+                (Some(&(name, _, jem)), Some(rules)) => {
+                    CemLayer::build(&tree, jem, name, &key, rules)
+                }
                 _ => CemLayer {
                     model: Arc::new(tree),
                     animation: None,
@@ -1159,7 +1173,6 @@ mod tests {
         let pigs = models("legacy-own-variant", &files, &keys, &tree);
         let cold = pigs.layer("cold_pig#main").unwrap();
         assert_eq!(cold.texture_for("entity/pig/pig_cold"), None);
-
         // Mooshrooms take each colour's old name.
         let files = [("textures/entity/cow/red_mooshroom.png", "")];
         let moosh = models("legacy-mooshroom", &files, &["mooshroom#main"], &tree);
@@ -1737,5 +1750,69 @@ mod tests {
             vanilla_part("sheep_wool_undercoat", "leg4"),
             "left_front_leg"
         );
+    }
+
+    #[test]
+    fn sheep_wool_undercoat_falls_back_to_sheep_with_synced_animation_and_clearance() {
+        let sheep = r#"{"texture": "textures/entity/sheep/custom_sheep.png", "models": [
+            {"part": "head", "boxes": [{"coordinates": [-3, -4, -6, 6, 6, 8], "textureOffset": [0, 0]}],
+             "animations": [{"head.ry": "torad(head_yaw) * 0.5"}]}
+        ]}"#;
+        let tree = plane("root", vec![plane("head", vec![])]);
+        let files = [("optifine/cem/sheep.jem", sheep)];
+        let models = models(
+            "sheep-undercoat-fallback",
+            &files,
+            &["sheep#main", "sheep#wool_undercoat"],
+            &tree,
+        );
+        let main = models.layer("sheep#main").unwrap();
+        let undercoat = models.layer("sheep#wool_undercoat").unwrap();
+        assert_eq!(undercoat.texture, None);
+        let main_head = get(&main.model, "cem#0");
+        let under_head = get(&undercoat.model, "cem#0");
+        assert!(under_head.polygons.iter().all(|p| p.cull_back));
+        for (mp, up) in main_head.polygons.iter().zip(&under_head.polygons) {
+            for (mv, uv) in mp.vertices.iter().zip(&up.vertices) {
+                let delta = (0..3).map(|i| (uv[i] - mv[i]).abs()).fold(0.0f32, f32::max);
+                assert!(delta >= 0.055, "fallback undercoat must clear main head");
+            }
+        }
+        let mob = super::super::Mob::new(
+            1,
+            mob_kind(
+                "minecraft:sheep",
+                super::super::Species::Sheep,
+                super::super::Anim::Sheep,
+                "entity/sheep/sheep",
+                &["sheep#wool_undercoat"],
+                &tree,
+            ),
+            nokor_core::geometry::Vec3::ZERO,
+            0.0,
+        );
+        let state = super::super::anim::State {
+            pos: 0.0,
+            speed: 0.0,
+            age: 10.0,
+            y_rot: 40.0,
+            x_rot: 0.0,
+            swing: 0.0,
+            baby: false,
+            partial: 0.0,
+        };
+        let mut main_poses = super::super::anim::Poses::new(&main.model);
+        let mut under_poses = super::super::anim::Poses::new(&undercoat.model);
+        main.animation
+            .as_ref()
+            .unwrap()
+            .run(&mob, &state, &mut main_poses);
+        undercoat
+            .animation
+            .as_ref()
+            .unwrap()
+            .run(&mob, &state, &mut under_poses);
+        assert_eq!(main_poses.get("head")[4], under_poses.get("head")[4]);
+        assert!((main_poses.get("head")[4] - 20.0f32.to_radians()).abs() < 1e-5);
     }
 }
