@@ -771,7 +771,7 @@ impl TouchUi {
         if (touch.cursor[0] - cursor[0]).abs() > 1.0 || (touch.cursor[1] - cursor[1]).abs() > 1.0 {
             touch.cursor = cursor;
         }
-        touch.dragged |= (point[0] - touch.origin[0]).hypot(point[1] - touch.origin[1]) > 3.0;
+        touch.dragged |= (point[0] - touch.origin[0]).hypot(point[1] - touch.origin[1]) > 5.0;
         let position = [0, 1].map(|i| {
             let max_bound = (size[i] - 1.0).max(0.0);
             (touch.cursor[i] + (point[i] - touch.last[i]) * sens).clamp(0.0, max_bound)
@@ -780,13 +780,13 @@ impl TouchUi {
         touch.last = point;
         if phase == TouchPhase::Ended {
             if clicks && !touch.dragged && !touch.right_sent {
-                self.relative_click = Some(touch.since.elapsed() >= Duration::from_millis(500));
+                self.relative_click = Some(touch.since.elapsed() >= Duration::from_millis(300));
             }
             self.relative = None;
         }
         position
     }
-    /// false = LMB, true = RMB. A stationary hold clicks once, even before release.
+    /// false = LMB, true = RMB. A stationary hold (>= 300ms, Copper-Android long-press) clicks once, even before release.
     pub fn relative_click(&mut self, clicks: bool) -> Option<bool> {
         if !clicks {
             self.relative_click = None;
@@ -798,7 +798,7 @@ impl TouchUi {
         let touch = self.relative.as_mut()?;
         if !touch.dragged
             && !touch.right_sent
-            && touch.since.elapsed() >= Duration::from_millis(500)
+            && touch.since.elapsed() >= Duration::from_millis(300)
         {
             touch.right_sent = true;
             return Some(true);

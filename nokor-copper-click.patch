@@ -1,0 +1,138 @@
+diff --git a/crates/nokor-client-render/src/android_controls.rs b/crates/nokor-client-render/src/android_controls.rs
+index f930bdb..6021971 100644
+--- a/crates/nokor-client-render/src/android_controls.rs
++++ b/crates/nokor-client-render/src/android_controls.rs
+@@ -9,7 +9,10 @@ use std::{
+     sync::atomic::{AtomicU32, Ordering},
+     time::{Duration, Instant},
+ };
+-const HOLD_DELAY: Duration = Duration::from_millis(350);
++/// Copper-Android RightClickGesture delay: a still tap released before this fires Right Click (Use/Place).
++const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(150);
++/// Copper-Android LeftClickGesture delay (`PREF_LONGPRESS_TRIGGER`): holding still past this holds Left Click (Attack/Mine).
++const HOLD_DELAY: Duration = Duration::from_millis(300);
+ 
+ static LAST_HUD_OPACITY_BITS: AtomicU32 = AtomicU32::new(0x3f80_0000);
+ 
+@@ -922,7 +925,7 @@ impl TouchControls {
+             )) = self.fingers.remove(&id)
+                 && self.world_gestures()
+                 && !dragged
+-                && since.elapsed() < HOLD_DELAY
++                && since.elapsed() < RIGHT_CLICK_DELAY
+             {
+                 self.tap_aim = Some(if self.settings.crosshair() || self.projectile_crosshair {
+                     [0.5, 0.5]
+@@ -2745,6 +2748,35 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn copper_right_click_window_and_left_click_hold_dead_zone() {
++        let mut t = TouchControls::default();
++        t.settings.mode = Mode::Crosshair;
++        t.settings.crosshair_gestures = true;
++
++        // 1. Short tap (< 150ms): fires Right Click (tap_aim + pending_tap)
++        t.update(1, [0.6, 0.4], true, false);
++        t.update(1, [0.6, 0.4], false, true);
++        assert_eq!(t.poll_state().triggers, [0.0; 2]);
++        assert_eq!(t.take_tap(), Some(false));
++
++        // 2. Dead-zone (150ms..300ms): neither Right Click nor Left Click hold fires
++        t.update(2, [0.6, 0.4], true, false);
++        if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&2) {
++            *since = Instant::now() - Duration::from_millis(200);
++        }
++        assert_eq!(t.poll_state().triggers, [0.0; 2]);
++        t.update(2, [0.6, 0.4], false, true);
++        assert_eq!(t.take_tap(), None);
++
++        // 3. Long press (>= 300ms): holds Left Click even while dragging camera
++        t.update(3, [0.6, 0.4], true, false);
++        if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&3) {
++            *since = Instant::now() - Duration::from_millis(310);
++        }
++        assert_eq!(t.poll_state().triggers, [0.0, 1.0]);
++    }
++
+     #[test]
+     fn long_hold_keeps_mining_while_the_camera_turns() {
+         let mut t = TouchControls::default();
+diff --git a/crates/nokor-client-render/src/khmer_shaper.rs b/crates/nokor-client-render/src/khmer_shaper.rs
+index c09a104..12ccd20 100644
+--- a/crates/nokor-client-render/src/khmer_shaper.rs
++++ b/crates/nokor-client-render/src/khmer_shaper.rs
+@@ -136,9 +136,9 @@ impl KhmerShaper {
+         let face = Face::from_slice(&bytes, 0)?;
+         let units_per_em = face.units_per_em().max(1) as f32;
+         let ab_font = ab_glyph::FontVec::try_from_vec(bytes.clone()).ok()?;
+-        // 13.5 GUI px gives Khmer consonant bodies ~7.3px height (matching Minecraft's
+-        // bitmap cap height and slightly larger for clear subscript/vowel legibility).
+-        let gui_size = 13.5f32;
++        // 11.5 GUI px gives Khmer consonant bodies ~6.2px height, balanced between
++        // Minecraft's 5px lowercase and 7px uppercase English glyphs (not too big or tiny).
++        let gui_size = 11.5f32;
+         let oversample = 4.0f32;
+         // Match Nokor's TrueType::load_true_type: ab_glyph scales by height_unscaled,
+         // whereas HarfBuzz/rustybuzz positions in units_per_em. Scaling by
+diff --git a/crates/nokor-client/src/android_control_ui.rs b/crates/nokor-client/src/android_control_ui.rs
+index 1b2b9fb..50b3de2 100644
+--- a/crates/nokor-client/src/android_control_ui.rs
++++ b/crates/nokor-client/src/android_control_ui.rs
+@@ -771,7 +771,7 @@ impl TouchUi {
+         if (touch.cursor[0] - cursor[0]).abs() > 1.0 || (touch.cursor[1] - cursor[1]).abs() > 1.0 {
+             touch.cursor = cursor;
+         }
+-        touch.dragged |= (point[0] - touch.origin[0]).hypot(point[1] - touch.origin[1]) > 3.0;
++        touch.dragged |= (point[0] - touch.origin[0]).hypot(point[1] - touch.origin[1]) > 5.0;
+         let position = [0, 1].map(|i| {
+             let max_bound = (size[i] - 1.0).max(0.0);
+             (touch.cursor[i] + (point[i] - touch.last[i]) * sens).clamp(0.0, max_bound)
+@@ -780,13 +780,13 @@ impl TouchUi {
+         touch.last = point;
+         if phase == TouchPhase::Ended {
+             if clicks && !touch.dragged && !touch.right_sent {
+-                self.relative_click = Some(touch.since.elapsed() >= Duration::from_millis(500));
++                self.relative_click = Some(touch.since.elapsed() >= Duration::from_millis(300));
+             }
+             self.relative = None;
+         }
+         position
+     }
+-    /// false = LMB, true = RMB. A stationary hold clicks once, even before release.
++    /// false = LMB, true = RMB. A stationary hold (>= 300ms, Copper-Android long-press) clicks once, even before release.
+     pub fn relative_click(&mut self, clicks: bool) -> Option<bool> {
+         if !clicks {
+             self.relative_click = None;
+@@ -798,7 +798,7 @@ impl TouchUi {
+         let touch = self.relative.as_mut()?;
+         if !touch.dragged
+             && !touch.right_sent
+-            && touch.since.elapsed() >= Duration::from_millis(500)
++            && touch.since.elapsed() >= Duration::from_millis(300)
+         {
+             touch.right_sent = true;
+             return Some(true);
+diff --git a/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs b/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
+index 5080b55..51fc1a3 100644
+--- a/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
++++ b/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
+@@ -254,6 +254,7 @@ impl Game<'_> {
+             .is_some_and(|old| old != in_menu)
+             && self.screen != Screen::GameModeSwitcher
+         {
++            self.mobile.controls.clear();
+             self.android_release_touch_keys(true);
+             self.pad.set_touch_state(Default::default());
+         }
+@@ -322,7 +323,8 @@ impl Game<'_> {
+         let debug = std::mem::take(&mut tc.debug_requested);
+         let settings = std::mem::take(&mut tc.settings_requested);
+         if let Some(held_use) = tap {
+-            if self.pick_entity_hit().is_some()
++            if !tc.settings.crosshair()
++                && self.pick_entity_hit().is_some()
+                 && self.using.is_none()
+                 && self.screen == Screen::Playing
+             {

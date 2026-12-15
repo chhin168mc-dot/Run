@@ -136,9 +136,9 @@ impl KhmerShaper {
         let face = Face::from_slice(&bytes, 0)?;
         let units_per_em = face.units_per_em().max(1) as f32;
         let ab_font = ab_glyph::FontVec::try_from_vec(bytes.clone()).ok()?;
-        // 13.5 GUI px gives Khmer consonant bodies ~7.3px height (matching Minecraft's
-        // bitmap cap height and slightly larger for clear subscript/vowel legibility).
-        let gui_size = 13.5f32;
+        // 11.5 GUI px gives Khmer consonant bodies ~6.2px height, balanced between
+        // Minecraft's 5px lowercase and 7px uppercase English glyphs (not too big or tiny).
+        let gui_size = 11.5f32;
         let oversample = 4.0f32;
         // Match Nokor's TrueType::load_true_type: ab_glyph scales by height_unscaled,
         // whereas HarfBuzz/rustybuzz positions in units_per_em. Scaling by

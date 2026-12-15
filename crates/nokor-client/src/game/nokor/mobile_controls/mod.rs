@@ -254,6 +254,7 @@ impl Game<'_> {
             .is_some_and(|old| old != in_menu)
             && self.screen != Screen::GameModeSwitcher
         {
+            self.mobile.controls.clear();
             self.android_release_touch_keys(true);
             self.pad.set_touch_state(Default::default());
         }
@@ -322,7 +323,8 @@ impl Game<'_> {
         let debug = std::mem::take(&mut tc.debug_requested);
         let settings = std::mem::take(&mut tc.settings_requested);
         if let Some(held_use) = tap {
-            if self.pick_entity_hit().is_some()
+            if !tc.settings.crosshair()
+                && self.pick_entity_hit().is_some()
                 && self.using.is_none()
                 && self.screen == Screen::Playing
             {
