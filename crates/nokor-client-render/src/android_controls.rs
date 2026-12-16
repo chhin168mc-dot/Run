@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 /// Copper-Android RightClickGesture delay: a still tap released before this fires Right Click (Use/Place).
-const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(150);
+const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(250);
 /// Copper-Android LeftClickGesture delay (`PREF_LONGPRESS_TRIGGER`): holding still past this holds Left Click (Attack/Mine).
 const HOLD_DELAY: Duration = Duration::from_millis(300);
 
@@ -613,10 +613,7 @@ impl TouchControls {
             if opacity <= 0.001 {
                 continue;
             }
-            if matches!(
-                control,
-                Control::Pause | Control::Inventory | Control::Settings
-            ) {
+            if matches!(control, Control::Pause | Control::Settings) {
                 let [nx, ny, nw, nh] = p.rect(self.aspect());
                 if nokor_utility(
                     b,
@@ -811,14 +808,12 @@ impl TouchControls {
                         text_button(b, a, bounds, label, pressed, color, false);
                     }
                     Control::Inventory => {
-                        sprite(b, a, "ui/joystick_knob", bounds, color);
-                        fitted_sprite(
-                            b,
-                            a,
-                            name,
-                            [x + size * 0.2, y + size * 0.2, size * 0.6, size * 0.6],
-                            color,
-                        );
+                        let button_alpha = if self.editor.is_some() {
+                            1.0
+                        } else {
+                            (self.hud_opacity_scale * (p.opacity / 0.65).clamp(0.0, 1.0)).clamp(0.0, 1.0)
+                        };
+                        draw_inventory_button(b, a, bounds, pressed, button_alpha);
                     }
                     Control::Pause
                     | Control::Settings
@@ -1684,15 +1679,9 @@ pub fn draw_single_mcpe_control(
             };
             text_button(b, a, bounds, label, pressed, color, false);
         }
-        Control::Inventory if a.sprites.contains_key("gui/bedrock/ui/joystick_knob") => {
-            sprite(b, a, "ui/joystick_knob", bounds, color);
-            fitted_sprite(
-                b,
-                a,
-                name,
-                [cx + size * 0.2, cy + size * 0.2, size * 0.6, size * 0.6],
-                color,
-            );
+        Control::Inventory => {
+            let button_alpha = (((color >> 24) as f32 / 255.0) / 0.65).clamp(0.0, 1.0);
+            draw_inventory_button(b, a, bounds, pressed, button_alpha);
         }
         Control::Pause
         | Control::Settings
@@ -2000,6 +1989,52 @@ fn line(
         );
     }
 }
+/// Renders the Inventory (`...`) button using the crisp `widget/button` style
+/// matching the `N`, `Mouse`, and `Back` UI buttons instead of a faded gray plate.
+fn draw_inventory_button(
+    b: &mut HudBatch,
+    a: &HudAtlas,
+    [x, y, w, h]: [f32; 4],
+    pressed: bool,
+    alpha: f32,
+) {
+    let alpha = alpha.clamp(0.0, 1.0);
+    let alpha_u8 = (alpha * 255.0).round() as u8;
+    if alpha_u8 == 0 {
+        return;
+    }
+    let tint = rgba(255, 255, 255, alpha_u8);
+    if !theme_button(b, a, "button", [x, y, w, h], pressed, tint, true) {
+        let sprite_name =
+            if pressed && a.sprites.contains_key("gui/sprites/widget/button_highlighted") {
+                "gui/sprites/widget/button_highlighted"
+            } else {
+                "gui/sprites/widget/button"
+            };
+        if a.sprites.contains_key(sprite_name) {
+            crate::ui::nine_slice(b, a, sprite_name, x, y, w, h, tint);
+        } else {
+            b.fill(a, x, y, w, h, rgba(16, 18, 24, (180.0 * alpha).round() as u8));
+        }
+    }
+    let dot = (w.min(h) * 0.11).clamp(1.5, 4.0);
+    let gap = dot * 1.8;
+    let cy = y + h * 0.5 - dot * 0.5;
+    let cx = x + w * 0.5;
+    let shadow_offset = (dot * 0.4).clamp(0.75, 1.5);
+    let shadow = rgba(63, 63, 63, alpha_u8);
+    let fg = if pressed {
+        rgba(255, 255, 160, alpha_u8)
+    } else {
+        tint
+    };
+    for dx in [-gap, 0.0, gap] {
+        let px = cx + dx - dot * 0.5;
+        b.fill(a, px + shadow_offset, cy + shadow_offset, dot, dot, shadow);
+        b.fill(a, px, cy, dot, dot, fg);
+    }
+}
+
 /// Nokor utility plates, with monochrome glyphs matching the other controls.
 fn nokor_utility(
     b: &mut HudBatch,
@@ -2011,7 +2046,6 @@ fn nokor_utility(
 ) -> bool {
     let name = match c {
         Control::Pause => "pause",
-        Control::Inventory => "inventory",
         Control::Settings => "settings",
         _ => return false,
     };
@@ -2754,16 +2788,19 @@ mod tests {
         t.settings.mode = Mode::Crosshair;
         t.settings.crosshair_gestures = true;
 
-        // 1. Short tap (< 150ms): fires Right Click (tap_aim + pending_tap)
+        // 1. Single quick tap (< 250ms, e.g. 180ms): fires Right Click immediately without holding
         t.update(1, [0.6, 0.4], true, false);
+        if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&1) {
+            *since = Instant::now() - Duration::from_millis(180);
+        }
         t.update(1, [0.6, 0.4], false, true);
         assert_eq!(t.poll_state().triggers, [0.0; 2]);
         assert_eq!(t.take_tap(), Some(false));
 
-        // 2. Dead-zone (150ms..300ms): neither Right Click nor Left Click hold fires
+        // 2. Dead-zone (250ms..300ms): neither Right Click nor Left Click hold fires
         t.update(2, [0.6, 0.4], true, false);
         if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&2) {
-            *since = Instant::now() - Duration::from_millis(200);
+            *since = Instant::now() - Duration::from_millis(270);
         }
         assert_eq!(t.poll_state().triggers, [0.0; 2]);
         t.update(2, [0.6, 0.4], false, true);

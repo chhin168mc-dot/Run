@@ -1,138 +1,196 @@
 diff --git a/crates/nokor-client-render/src/android_controls.rs b/crates/nokor-client-render/src/android_controls.rs
-index f930bdb..6021971 100644
+index 6021971..0ec6e41 100644
 --- a/crates/nokor-client-render/src/android_controls.rs
 +++ b/crates/nokor-client-render/src/android_controls.rs
-@@ -9,7 +9,10 @@ use std::{
-     sync::atomic::{AtomicU32, Ordering},
+@@ -10,7 +10,7 @@ use std::{
      time::{Duration, Instant},
  };
--const HOLD_DELAY: Duration = Duration::from_millis(350);
-+/// Copper-Android RightClickGesture delay: a still tap released before this fires Right Click (Use/Place).
-+const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(150);
-+/// Copper-Android LeftClickGesture delay (`PREF_LONGPRESS_TRIGGER`): holding still past this holds Left Click (Attack/Mine).
-+const HOLD_DELAY: Duration = Duration::from_millis(300);
+ /// Copper-Android RightClickGesture delay: a still tap released before this fires Right Click (Use/Place).
+-const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(150);
++const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(250);
+ /// Copper-Android LeftClickGesture delay (`PREF_LONGPRESS_TRIGGER`): holding still past this holds Left Click (Attack/Mine).
+ const HOLD_DELAY: Duration = Duration::from_millis(300);
  
- static LAST_HUD_OPACITY_BITS: AtomicU32 = AtomicU32::new(0x3f80_0000);
- 
-@@ -922,7 +925,7 @@ impl TouchControls {
-             )) = self.fingers.remove(&id)
-                 && self.world_gestures()
-                 && !dragged
--                && since.elapsed() < HOLD_DELAY
-+                && since.elapsed() < RIGHT_CLICK_DELAY
-             {
-                 self.tap_aim = Some(if self.settings.crosshair() || self.projectile_crosshair {
-                     [0.5, 0.5]
-@@ -2745,6 +2748,35 @@ mod tests {
+@@ -613,10 +613,7 @@ impl TouchControls {
+             if opacity <= 0.001 {
+                 continue;
+             }
+-            if matches!(
+-                control,
+-                Control::Pause | Control::Inventory | Control::Settings
+-            ) {
++            if matches!(control, Control::Pause | Control::Settings) {
+                 let [nx, ny, nw, nh] = p.rect(self.aspect());
+                 if nokor_utility(
+                     b,
+@@ -811,14 +808,12 @@ impl TouchControls {
+                         text_button(b, a, bounds, label, pressed, color, false);
+                     }
+                     Control::Inventory => {
+-                        sprite(b, a, "ui/joystick_knob", bounds, color);
+-                        fitted_sprite(
+-                            b,
+-                            a,
+-                            name,
+-                            [x + size * 0.2, y + size * 0.2, size * 0.6, size * 0.6],
+-                            color,
+-                        );
++                        let button_alpha = if self.editor.is_some() {
++                            1.0
++                        } else {
++                            (self.hud_opacity_scale * (p.opacity / 0.65).clamp(0.0, 1.0)).clamp(0.0, 1.0)
++                        };
++                        draw_inventory_button(b, a, bounds, pressed, button_alpha);
+                     }
+                     Control::Pause
+                     | Control::Settings
+@@ -1684,15 +1679,9 @@ pub fn draw_single_mcpe_control(
+             };
+             text_button(b, a, bounds, label, pressed, color, false);
          }
+-        Control::Inventory if a.sprites.contains_key("gui/bedrock/ui/joystick_knob") => {
+-            sprite(b, a, "ui/joystick_knob", bounds, color);
+-            fitted_sprite(
+-                b,
+-                a,
+-                name,
+-                [cx + size * 0.2, cy + size * 0.2, size * 0.6, size * 0.6],
+-                color,
+-            );
++        Control::Inventory => {
++            let button_alpha = (((color >> 24) as f32 / 255.0) / 0.65).clamp(0.0, 1.0);
++            draw_inventory_button(b, a, bounds, pressed, button_alpha);
+         }
+         Control::Pause
+         | Control::Settings
+@@ -2000,6 +1989,52 @@ fn line(
+         );
      }
- 
-+    #[test]
-+    fn copper_right_click_window_and_left_click_hold_dead_zone() {
-+        let mut t = TouchControls::default();
-+        t.settings.mode = Mode::Crosshair;
-+        t.settings.crosshair_gestures = true;
-+
-+        // 1. Short tap (< 150ms): fires Right Click (tap_aim + pending_tap)
-+        t.update(1, [0.6, 0.4], true, false);
-+        t.update(1, [0.6, 0.4], false, true);
-+        assert_eq!(t.poll_state().triggers, [0.0; 2]);
-+        assert_eq!(t.take_tap(), Some(false));
-+
-+        // 2. Dead-zone (150ms..300ms): neither Right Click nor Left Click hold fires
-+        t.update(2, [0.6, 0.4], true, false);
-+        if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&2) {
-+            *since = Instant::now() - Duration::from_millis(200);
-+        }
-+        assert_eq!(t.poll_state().triggers, [0.0; 2]);
-+        t.update(2, [0.6, 0.4], false, true);
-+        assert_eq!(t.take_tap(), None);
-+
-+        // 3. Long press (>= 300ms): holds Left Click even while dragging camera
-+        t.update(3, [0.6, 0.4], true, false);
-+        if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&3) {
-+            *since = Instant::now() - Duration::from_millis(310);
-+        }
-+        assert_eq!(t.poll_state().triggers, [0.0, 1.0]);
+ }
++/// Renders the Inventory (`...`) button using the crisp `widget/button` style
++/// matching the `N`, `Mouse`, and `Back` UI buttons instead of a faded gray plate.
++fn draw_inventory_button(
++    b: &mut HudBatch,
++    a: &HudAtlas,
++    [x, y, w, h]: [f32; 4],
++    pressed: bool,
++    alpha: f32,
++) {
++    let alpha = alpha.clamp(0.0, 1.0);
++    let alpha_u8 = (alpha * 255.0).round() as u8;
++    if alpha_u8 == 0 {
++        return;
 +    }
++    let tint = rgba(255, 255, 255, alpha_u8);
++    if !theme_button(b, a, "button", [x, y, w, h], pressed, tint, true) {
++        let sprite_name =
++            if pressed && a.sprites.contains_key("gui/sprites/widget/button_highlighted") {
++                "gui/sprites/widget/button_highlighted"
++            } else {
++                "gui/sprites/widget/button"
++            };
++        if a.sprites.contains_key(sprite_name) {
++            crate::ui::nine_slice(b, a, sprite_name, x, y, w, h, tint);
++        } else {
++            b.fill(a, x, y, w, h, rgba(16, 18, 24, (180.0 * alpha).round() as u8));
++        }
++    }
++    let dot = (w.min(h) * 0.11).clamp(1.5, 4.0);
++    let gap = dot * 1.8;
++    let cy = y + h * 0.5 - dot * 0.5;
++    let cx = x + w * 0.5;
++    let shadow_offset = (dot * 0.4).clamp(0.75, 1.5);
++    let shadow = rgba(63, 63, 63, alpha_u8);
++    let fg = if pressed {
++        rgba(255, 255, 160, alpha_u8)
++    } else {
++        tint
++    };
++    for dx in [-gap, 0.0, gap] {
++        let px = cx + dx - dot * 0.5;
++        b.fill(a, px + shadow_offset, cy + shadow_offset, dot, dot, shadow);
++        b.fill(a, px, cy, dot, dot, fg);
++    }
++}
 +
-     #[test]
-     fn long_hold_keeps_mining_while_the_camera_turns() {
-         let mut t = TouchControls::default();
+ /// Nokor utility plates, with monochrome glyphs matching the other controls.
+ fn nokor_utility(
+     b: &mut HudBatch,
+@@ -2011,7 +2046,6 @@ fn nokor_utility(
+ ) -> bool {
+     let name = match c {
+         Control::Pause => "pause",
+-        Control::Inventory => "inventory",
+         Control::Settings => "settings",
+         _ => return false,
+     };
+@@ -2754,16 +2788,19 @@ mod tests {
+         t.settings.mode = Mode::Crosshair;
+         t.settings.crosshair_gestures = true;
+ 
+-        // 1. Short tap (< 150ms): fires Right Click (tap_aim + pending_tap)
++        // 1. Single quick tap (< 250ms, e.g. 180ms): fires Right Click immediately without holding
+         t.update(1, [0.6, 0.4], true, false);
++        if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&1) {
++            *since = Instant::now() - Duration::from_millis(180);
++        }
+         t.update(1, [0.6, 0.4], false, true);
+         assert_eq!(t.poll_state().triggers, [0.0; 2]);
+         assert_eq!(t.take_tap(), Some(false));
+ 
+-        // 2. Dead-zone (150ms..300ms): neither Right Click nor Left Click hold fires
++        // 2. Dead-zone (250ms..300ms): neither Right Click nor Left Click hold fires
+         t.update(2, [0.6, 0.4], true, false);
+         if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&2) {
+-            *since = Instant::now() - Duration::from_millis(200);
++            *since = Instant::now() - Duration::from_millis(270);
+         }
+         assert_eq!(t.poll_state().triggers, [0.0; 2]);
+         t.update(2, [0.6, 0.4], false, true);
 diff --git a/crates/nokor-client-render/src/khmer_shaper.rs b/crates/nokor-client-render/src/khmer_shaper.rs
-index c09a104..12ccd20 100644
+index 12ccd20..3d3d283 100644
 --- a/crates/nokor-client-render/src/khmer_shaper.rs
 +++ b/crates/nokor-client-render/src/khmer_shaper.rs
 @@ -136,9 +136,9 @@ impl KhmerShaper {
          let face = Face::from_slice(&bytes, 0)?;
          let units_per_em = face.units_per_em().max(1) as f32;
          let ab_font = ab_glyph::FontVec::try_from_vec(bytes.clone()).ok()?;
--        // 13.5 GUI px gives Khmer consonant bodies ~7.3px height (matching Minecraft's
--        // bitmap cap height and slightly larger for clear subscript/vowel legibility).
--        let gui_size = 13.5f32;
-+        // 11.5 GUI px gives Khmer consonant bodies ~6.2px height, balanced between
-+        // Minecraft's 5px lowercase and 7px uppercase English glyphs (not too big or tiny).
-+        let gui_size = 11.5f32;
+-        // 11.5 GUI px gives Khmer consonant bodies ~6.2px height, balanced between
+-        // Minecraft's 5px lowercase and 7px uppercase English glyphs (not too big or tiny).
+-        let gui_size = 11.5f32;
++        // 9.5 GUI px gives Khmer consonant bodies ~5.6px height (586/1000 * 9.5),
++        // sitting cleanly between Minecraft's 5px lowercase and 7px uppercase English glyphs.
++        let gui_size = 9.5f32;
          let oversample = 4.0f32;
          // Match Nokor's TrueType::load_true_type: ab_glyph scales by height_unscaled,
          // whereas HarfBuzz/rustybuzz positions in units_per_em. Scaling by
-diff --git a/crates/nokor-client/src/android_control_ui.rs b/crates/nokor-client/src/android_control_ui.rs
-index 1b2b9fb..50b3de2 100644
---- a/crates/nokor-client/src/android_control_ui.rs
-+++ b/crates/nokor-client/src/android_control_ui.rs
-@@ -771,7 +771,7 @@ impl TouchUi {
-         if (touch.cursor[0] - cursor[0]).abs() > 1.0 || (touch.cursor[1] - cursor[1]).abs() > 1.0 {
-             touch.cursor = cursor;
-         }
--        touch.dragged |= (point[0] - touch.origin[0]).hypot(point[1] - touch.origin[1]) > 3.0;
-+        touch.dragged |= (point[0] - touch.origin[0]).hypot(point[1] - touch.origin[1]) > 5.0;
-         let position = [0, 1].map(|i| {
-             let max_bound = (size[i] - 1.0).max(0.0);
-             (touch.cursor[i] + (point[i] - touch.last[i]) * sens).clamp(0.0, max_bound)
-@@ -780,13 +780,13 @@ impl TouchUi {
-         touch.last = point;
-         if phase == TouchPhase::Ended {
-             if clicks && !touch.dragged && !touch.right_sent {
--                self.relative_click = Some(touch.since.elapsed() >= Duration::from_millis(500));
-+                self.relative_click = Some(touch.since.elapsed() >= Duration::from_millis(300));
-             }
-             self.relative = None;
-         }
-         position
-     }
--    /// false = LMB, true = RMB. A stationary hold clicks once, even before release.
-+    /// false = LMB, true = RMB. A stationary hold (>= 300ms, Copper-Android long-press) clicks once, even before release.
-     pub fn relative_click(&mut self, clicks: bool) -> Option<bool> {
-         if !clicks {
-             self.relative_click = None;
-@@ -798,7 +798,7 @@ impl TouchUi {
-         let touch = self.relative.as_mut()?;
-         if !touch.dragged
-             && !touch.right_sent
--            && touch.since.elapsed() >= Duration::from_millis(500)
-+            && touch.since.elapsed() >= Duration::from_millis(300)
-         {
-             touch.right_sent = true;
-             return Some(true);
 diff --git a/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs b/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
-index 5080b55..51fc1a3 100644
+index 51fc1a3..9d1b9b7 100644
 --- a/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
 +++ b/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
-@@ -254,6 +254,7 @@ impl Game<'_> {
-             .is_some_and(|old| old != in_menu)
-             && self.screen != Screen::GameModeSwitcher
-         {
-+            self.mobile.controls.clear();
-             self.android_release_touch_keys(true);
-             self.pad.set_touch_state(Default::default());
+@@ -260,7 +260,6 @@ impl Game<'_> {
          }
-@@ -322,7 +323,8 @@ impl Game<'_> {
+         let shown = self.touch_shown() || self.settings.keypad.enabled;
+         let context_use = self.touch_context_use();
+-        let rocket_boost = self.mobile_rocket_boost();
+         let item_use = self.mobile_hold_uses_item();
+         let entity_use = self.touch_entity_accepts_use();
+         let shield_available = self
+@@ -322,14 +321,15 @@ impl Game<'_> {
+         let perspective = std::mem::take(&mut tc.perspective_requested);
          let debug = std::mem::take(&mut tc.debug_requested);
          let settings = std::mem::take(&mut tc.settings_requested);
-         if let Some(held_use) = tap {
--            if self.pick_entity_hit().is_some()
-+            if !tc.settings.crosshair()
-+                && self.pick_entity_hit().is_some()
+-        if let Some(held_use) = tap {
++        if tap.is_some() {
+             if !tc.settings.crosshair()
+                 && self.pick_entity_hit().is_some()
                  && self.using.is_none()
                  && self.screen == Screen::Playing
              {
+                 self.remote_start_attack();
+-            } else if !held_use && !rocket_boost {
++            } else {
++                // Single tap immediately fires Right Click (Use/Place/Throw/Shoot) without requiring a hold.
+                 state.triggers[0] = 1.;
+             }
+         }

@@ -260,7 +260,6 @@ impl Game<'_> {
         }
         let shown = self.touch_shown() || self.settings.keypad.enabled;
         let context_use = self.touch_context_use();
-        let rocket_boost = self.mobile_rocket_boost();
         let item_use = self.mobile_hold_uses_item();
         let entity_use = self.touch_entity_accepts_use();
         let shield_available = self
@@ -322,14 +321,15 @@ impl Game<'_> {
         let perspective = std::mem::take(&mut tc.perspective_requested);
         let debug = std::mem::take(&mut tc.debug_requested);
         let settings = std::mem::take(&mut tc.settings_requested);
-        if let Some(held_use) = tap {
+        if tap.is_some() {
             if !tc.settings.crosshair()
                 && self.pick_entity_hit().is_some()
                 && self.using.is_none()
                 && self.screen == Screen::Playing
             {
                 self.remote_start_attack();
-            } else if !held_use && !rocket_boost {
+            } else {
+                // Single tap immediately fires Right Click (Use/Place/Throw/Shoot) without requiring a hold.
                 state.triggers[0] = 1.;
             }
         }
