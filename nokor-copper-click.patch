@@ -1,196 +1,118 @@
-diff --git a/crates/nokor-client-render/src/android_controls.rs b/crates/nokor-client-render/src/android_controls.rs
-index 6021971..0ec6e41 100644
---- a/crates/nokor-client-render/src/android_controls.rs
-+++ b/crates/nokor-client-render/src/android_controls.rs
-@@ -10,7 +10,7 @@ use std::{
-     time::{Duration, Instant},
- };
- /// Copper-Android RightClickGesture delay: a still tap released before this fires Right Click (Use/Place).
--const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(150);
-+const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(250);
- /// Copper-Android LeftClickGesture delay (`PREF_LONGPRESS_TRIGGER`): holding still past this holds Left Click (Attack/Mine).
- const HOLD_DELAY: Duration = Duration::from_millis(300);
- 
-@@ -613,10 +613,7 @@ impl TouchControls {
-             if opacity <= 0.001 {
-                 continue;
-             }
--            if matches!(
--                control,
--                Control::Pause | Control::Inventory | Control::Settings
--            ) {
-+            if matches!(control, Control::Pause | Control::Settings) {
-                 let [nx, ny, nw, nh] = p.rect(self.aspect());
-                 if nokor_utility(
-                     b,
-@@ -811,14 +808,12 @@ impl TouchControls {
-                         text_button(b, a, bounds, label, pressed, color, false);
-                     }
-                     Control::Inventory => {
--                        sprite(b, a, "ui/joystick_knob", bounds, color);
--                        fitted_sprite(
--                            b,
--                            a,
--                            name,
--                            [x + size * 0.2, y + size * 0.2, size * 0.6, size * 0.6],
--                            color,
--                        );
-+                        let button_alpha = if self.editor.is_some() {
-+                            1.0
-+                        } else {
-+                            (self.hud_opacity_scale * (p.opacity / 0.65).clamp(0.0, 1.0)).clamp(0.0, 1.0)
-+                        };
-+                        draw_inventory_button(b, a, bounds, pressed, button_alpha);
-                     }
-                     Control::Pause
-                     | Control::Settings
-@@ -1684,15 +1679,9 @@ pub fn draw_single_mcpe_control(
-             };
-             text_button(b, a, bounds, label, pressed, color, false);
-         }
--        Control::Inventory if a.sprites.contains_key("gui/bedrock/ui/joystick_knob") => {
--            sprite(b, a, "ui/joystick_knob", bounds, color);
--            fitted_sprite(
--                b,
--                a,
--                name,
--                [cx + size * 0.2, cy + size * 0.2, size * 0.6, size * 0.6],
--                color,
--            );
-+        Control::Inventory => {
-+            let button_alpha = (((color >> 24) as f32 / 255.0) / 0.65).clamp(0.0, 1.0);
-+            draw_inventory_button(b, a, bounds, pressed, button_alpha);
-         }
-         Control::Pause
-         | Control::Settings
-@@ -2000,6 +1989,52 @@ fn line(
-         );
+diff --git a/crates/nokor-client-render/src/hud.rs b/crates/nokor-client-render/src/hud.rs
+index 51b4e78..e924f5c 100644
+--- a/crates/nokor-client-render/src/hud.rs
++++ b/crates/nokor-client-render/src/hud.rs
+@@ -2455,6 +2455,11 @@ pub struct HudBatch {
+     pub scale: f32,
+     pub width: f32,
+     pub height: f32,
++    /// Full framebuffer GUI size before `HudArea` subtracts safe-area insets.
++    pub full_width: f32,
++    pub full_height: f32,
++    /// Top-left offset of the active `HudArea` in full framebuffer GUI coordinates.
++    pub area_origin: [f32; 2],
+     /// Glyph pixels to upload into the atlas before drawing.
+     pub patches: Vec<crate::font::Patch>,
+     /// Vertex ranges with another blend or depth/scissor state, in order.
+@@ -2545,6 +2550,9 @@ impl HudBatch {
+             scale: gui.scale as f32,
+             width: gui.size[0] as f32,
+             height: gui.size[1] as f32,
++            full_width: gui.size[0] as f32,
++            full_height: gui.size[1] as f32,
++            area_origin: [0.0, 0.0],
+             patches: Vec::new(),
+             blends: Vec::new(),
+             end_portal: EndPortalFill::default(),
+@@ -2901,6 +2909,15 @@ impl HudBatch {
+         let uv = [(w.u0 + w.u1) / 2.0, (w.v0 + w.v1) / 2.0];
+         self.quad(corners, [uv; 4], color);
      }
++    /// Full-framebuffer rectangle in the active `HudArea`'s local coordinates.
++    pub fn full_screen_rect(&self) -> (f32, f32, f32, f32) {
++        (
++            -self.area_origin[0],
++            -self.area_origin[1],
++            self.full_width,
++            self.full_height,
++        )
++    }
+     /// GuiGraphics.fillGradient: `top` to `bottom`, down the rectangle.
+     pub fn fill_gradient(
+         &mut self,
+@@ -6194,6 +6211,9 @@ texture=wide",
+                 scale: 3.0,
+                 width: width as f32,
+                 height: height as f32,
++                full_width: width as f32,
++                full_height: height as f32,
++                area_origin: [0.0, 0.0],
+                 patches: Vec::new(),
+                 blends: Vec::new(),
+                 end_portal: EndPortalFill::default(),
+diff --git a/crates/nokor-client/src/game/interface/hud_room.rs b/crates/nokor-client/src/game/interface/hud_room.rs
+index 58c0550..62d7a55 100644
+--- a/crates/nokor-client/src/game/interface/hud_room.rs
++++ b/crates/nokor-client/src/game/interface/hud_room.rs
+@@ -14,26 +14,31 @@ use nokor_client::{boss_overlay, hud_layout, hud_overlays};
+ pub(super) struct HudArea {
+     full: [f32; 2],
+     origin: [f32; 2],
++    prev_origin: [f32; 2],
+     first_vertex: usize,
+     first_blend: usize,
  }
-+/// Renders the Inventory (`...`) button using the crisp `widget/button` style
-+/// matching the `N`, `Mouse`, and `Back` UI buttons instead of a faded gray plate.
-+fn draw_inventory_button(
-+    b: &mut HudBatch,
-+    a: &HudAtlas,
-+    [x, y, w, h]: [f32; 4],
-+    pressed: bool,
-+    alpha: f32,
-+) {
-+    let alpha = alpha.clamp(0.0, 1.0);
-+    let alpha_u8 = (alpha * 255.0).round() as u8;
-+    if alpha_u8 == 0 {
-+        return;
-+    }
-+    let tint = rgba(255, 255, 255, alpha_u8);
-+    if !theme_button(b, a, "button", [x, y, w, h], pressed, tint, true) {
-+        let sprite_name =
-+            if pressed && a.sprites.contains_key("gui/sprites/widget/button_highlighted") {
-+                "gui/sprites/widget/button_highlighted"
-+            } else {
-+                "gui/sprites/widget/button"
-+            };
-+        if a.sprites.contains_key(sprite_name) {
-+            crate::ui::nine_slice(b, a, sprite_name, x, y, w, h, tint);
-+        } else {
-+            b.fill(a, x, y, w, h, rgba(16, 18, 24, (180.0 * alpha).round() as u8));
-+        }
-+    }
-+    let dot = (w.min(h) * 0.11).clamp(1.5, 4.0);
-+    let gap = dot * 1.8;
-+    let cy = y + h * 0.5 - dot * 0.5;
-+    let cx = x + w * 0.5;
-+    let shadow_offset = (dot * 0.4).clamp(0.75, 1.5);
-+    let shadow = rgba(63, 63, 63, alpha_u8);
-+    let fg = if pressed {
-+        rgba(255, 255, 160, alpha_u8)
-+    } else {
-+        tint
-+    };
-+    for dx in [-gap, 0.0, gap] {
-+        let px = cx + dx - dot * 0.5;
-+        b.fill(a, px + shadow_offset, cy + shadow_offset, dot, dot, shadow);
-+        b.fill(a, px, cy, dot, dot, fg);
-+    }
-+}
-+
- /// Nokor utility plates, with monochrome glyphs matching the other controls.
- fn nokor_utility(
-     b: &mut HudBatch,
-@@ -2011,7 +2046,6 @@ fn nokor_utility(
- ) -> bool {
-     let name = match c {
-         Control::Pause => "pause",
--        Control::Inventory => "inventory",
-         Control::Settings => "settings",
-         _ => return false,
-     };
-@@ -2754,16 +2788,19 @@ mod tests {
-         t.settings.mode = Mode::Crosshair;
-         t.settings.crosshair_gestures = true;
  
--        // 1. Short tap (< 150ms): fires Right Click (tap_aim + pending_tap)
-+        // 1. Single quick tap (< 250ms, e.g. 180ms): fires Right Click immediately without holding
-         t.update(1, [0.6, 0.4], true, false);
-+        if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&1) {
-+            *since = Instant::now() - Duration::from_millis(180);
-+        }
-         t.update(1, [0.6, 0.4], false, true);
-         assert_eq!(t.poll_state().triggers, [0.0; 2]);
-         assert_eq!(t.take_tap(), Some(false));
+ impl HudArea {
+     pub(super) fn begin(batch: &mut HudBatch, [left, top, right, bottom]: [f32; 4]) -> Self {
++        let prev_origin = batch.area_origin;
+         let area = Self {
+             full: [batch.width, batch.height],
+             origin: [left, top],
++            prev_origin,
+             first_vertex: batch.vertices.len(),
+             first_blend: batch.blends.len(),
+         };
+         batch.width -= left + right;
+         batch.height -= top + bottom;
++        batch.area_origin = [prev_origin[0] + left, prev_origin[1] + top];
+         area
+     }
  
--        // 2. Dead-zone (150ms..300ms): neither Right Click nor Left Click hold fires
-+        // 2. Dead-zone (250ms..300ms): neither Right Click nor Left Click hold fires
-         t.update(2, [0.6, 0.4], true, false);
-         if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&2) {
--            *since = Instant::now() - Duration::from_millis(200);
-+            *since = Instant::now() - Duration::from_millis(270);
+     pub(super) fn finish(self, batch: &mut HudBatch) {
+         let [x, y] = self.origin;
+         [batch.width, batch.height] = self.full;
++        batch.area_origin = self.prev_origin;
+         if self.origin == [0.0; 2] {
+             return;
          }
-         assert_eq!(t.poll_state().triggers, [0.0; 2]);
-         t.update(2, [0.6, 0.4], false, true);
-diff --git a/crates/nokor-client-render/src/khmer_shaper.rs b/crates/nokor-client-render/src/khmer_shaper.rs
-index 12ccd20..3d3d283 100644
---- a/crates/nokor-client-render/src/khmer_shaper.rs
-+++ b/crates/nokor-client-render/src/khmer_shaper.rs
-@@ -136,9 +136,9 @@ impl KhmerShaper {
-         let face = Face::from_slice(&bytes, 0)?;
-         let units_per_em = face.units_per_em().max(1) as f32;
-         let ab_font = ab_glyph::FontVec::try_from_vec(bytes.clone()).ok()?;
--        // 11.5 GUI px gives Khmer consonant bodies ~6.2px height, balanced between
--        // Minecraft's 5px lowercase and 7px uppercase English glyphs (not too big or tiny).
--        let gui_size = 11.5f32;
-+        // 9.5 GUI px gives Khmer consonant bodies ~5.6px height (586/1000 * 9.5),
-+        // sitting cleanly between Minecraft's 5px lowercase and 7px uppercase English glyphs.
-+        let gui_size = 9.5f32;
-         let oversample = 4.0f32;
-         // Match Nokor's TrueType::load_true_type: ab_glyph scales by height_unscaled,
-         // whereas HarfBuzz/rustybuzz positions in units_per_em. Scaling by
-diff --git a/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs b/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
-index 51fc1a3..9d1b9b7 100644
---- a/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
-+++ b/crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
-@@ -260,7 +260,6 @@ impl Game<'_> {
+@@ -63,6 +68,7 @@ impl Game<'_> {
+         let [left, top, right, bottom] = self.interface_insets(&batch);
+         batch.width -= left + right;
+         batch.height -= top + bottom;
++        batch.area_origin = [left, top];
+         batch
+     }
+ 
+diff --git a/crates/nokor-client/src/game/interface/screen_backgrounds.rs b/crates/nokor-client/src/game/interface/screen_backgrounds.rs
+index 6fbcd9a..8009322 100644
+--- a/crates/nokor-client/src/game/interface/screen_backgrounds.rs
++++ b/crates/nokor-client/src/game/interface/screen_backgrounds.rs
+@@ -136,13 +136,11 @@ impl Game<'_> {
+         self.native_screen_transparent_background(screen, batch, &mut canceled);
+         if !canceled {
+             let atlas = &self.gui.atlas;
+-            batch.fill(
++            batch.fill_gradient(
+                 atlas,
+-                0.0,
+-                0.0,
+-                batch.width,
+-                batch.height,
+-                rgba(16, 16, 16, 160),
++                batch.full_screen_rect(),
++                rgba(0x10, 0x10, 0x10, 0xC0),
++                rgba(0x10, 0x10, 0x10, 0xD0),
+             );
          }
-         let shown = self.touch_shown() || self.settings.keypad.enabled;
-         let context_use = self.touch_context_use();
--        let rocket_boost = self.mobile_rocket_boost();
-         let item_use = self.mobile_hold_uses_item();
-         let entity_use = self.touch_entity_accepts_use();
-         let shield_available = self
-@@ -322,14 +321,15 @@ impl Game<'_> {
-         let perspective = std::mem::take(&mut tc.perspective_requested);
-         let debug = std::mem::take(&mut tc.debug_requested);
-         let settings = std::mem::take(&mut tc.settings_requested);
--        if let Some(held_use) = tap {
-+        if tap.is_some() {
-             if !tc.settings.crosshair()
-                 && self.pick_entity_hit().is_some()
-                 && self.using.is_none()
-                 && self.screen == Screen::Playing
-             {
-                 self.remote_start_attack();
--            } else if !held_use && !rocket_boost {
-+            } else {
-+                // Single tap immediately fires Right Click (Use/Place/Throw/Shoot) without requiring a hold.
-                 state.triggers[0] = 1.;
-             }
-         }
+     }

@@ -2455,6 +2455,11 @@ pub struct HudBatch {
     pub scale: f32,
     pub width: f32,
     pub height: f32,
+    /// Full framebuffer GUI size before `HudArea` subtracts safe-area insets.
+    pub full_width: f32,
+    pub full_height: f32,
+    /// Top-left offset of the active `HudArea` in full framebuffer GUI coordinates.
+    pub area_origin: [f32; 2],
     /// Glyph pixels to upload into the atlas before drawing.
     pub patches: Vec<crate::font::Patch>,
     /// Vertex ranges with another blend or depth/scissor state, in order.
@@ -2545,6 +2550,9 @@ impl HudBatch {
             scale: gui.scale as f32,
             width: gui.size[0] as f32,
             height: gui.size[1] as f32,
+            full_width: gui.size[0] as f32,
+            full_height: gui.size[1] as f32,
+            area_origin: [0.0, 0.0],
             patches: Vec::new(),
             blends: Vec::new(),
             end_portal: EndPortalFill::default(),
@@ -2900,6 +2908,15 @@ impl HudBatch {
         let w = atlas.white;
         let uv = [(w.u0 + w.u1) / 2.0, (w.v0 + w.v1) / 2.0];
         self.quad(corners, [uv; 4], color);
+    }
+    /// Full-framebuffer rectangle in the active `HudArea`'s local coordinates.
+    pub fn full_screen_rect(&self) -> (f32, f32, f32, f32) {
+        (
+            -self.area_origin[0],
+            -self.area_origin[1],
+            self.full_width,
+            self.full_height,
+        )
     }
     /// GuiGraphics.fillGradient: `top` to `bottom`, down the rectangle.
     pub fn fill_gradient(
@@ -6194,6 +6211,9 @@ texture=wide",
                 scale: 3.0,
                 width: width as f32,
                 height: height as f32,
+                full_width: width as f32,
+                full_height: height as f32,
+                area_origin: [0.0, 0.0],
                 patches: Vec::new(),
                 blends: Vec::new(),
                 end_portal: EndPortalFill::default(),

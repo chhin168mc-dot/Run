@@ -14,26 +14,31 @@ use nokor_client::{boss_overlay, hud_layout, hud_overlays};
 pub(super) struct HudArea {
     full: [f32; 2],
     origin: [f32; 2],
+    prev_origin: [f32; 2],
     first_vertex: usize,
     first_blend: usize,
 }
 
 impl HudArea {
     pub(super) fn begin(batch: &mut HudBatch, [left, top, right, bottom]: [f32; 4]) -> Self {
+        let prev_origin = batch.area_origin;
         let area = Self {
             full: [batch.width, batch.height],
             origin: [left, top],
+            prev_origin,
             first_vertex: batch.vertices.len(),
             first_blend: batch.blends.len(),
         };
         batch.width -= left + right;
         batch.height -= top + bottom;
+        batch.area_origin = [prev_origin[0] + left, prev_origin[1] + top];
         area
     }
 
     pub(super) fn finish(self, batch: &mut HudBatch) {
         let [x, y] = self.origin;
         [batch.width, batch.height] = self.full;
+        batch.area_origin = self.prev_origin;
         if self.origin == [0.0; 2] {
             return;
         }
@@ -63,6 +68,7 @@ impl Game<'_> {
         let [left, top, right, bottom] = self.interface_insets(&batch);
         batch.width -= left + right;
         batch.height -= top + bottom;
+        batch.area_origin = [left, top];
         batch
     }
 

@@ -1,30 +1,32 @@
-Nokor (chhin168mc-dot/Run) — Copper-Android Single-Tap Right Click, Khmer Font & Inventory Button Update
-===========================================================================================================
+Nokor (chhin168mc-dot/Run) - Inventory UI & Copper-Android Touch Patch
+======================================================================
 
-What is included in Run-Copper-Click.zip:
-1. nokor-copper-click.patch
-   Apply directly on top of chhin168mc-dot/Run HEAD:
-     git apply nokor-copper-click.patch
+This archive is built against chhin168mc-dot/Run HEAD (6587577) and fixes:
+1. Inventory / Creative / Container Background Color & Full-Screen Coverage:
+   - Replaces flat translucent rgba(16, 16, 16, 160) with Minecraft Java's
+     edge-to-edge dark gradient (0xC0101010 -> 0xD0101010).
+   - Adds HudBatch::full_screen_rect() + HudArea area_origin tracking so the
+     dimmed background covers 100% of the screen behind safe-area margins
+     with no bright un-dimmed strips along the left/right/top/bottom edges.
+2. Already merged in Run HEAD (also included in full files below):
+   - Instant single-tap Right Click (<250ms, no hold required)
+   - Khmer bitmap/TrueType scale gui_size = 9.5f32
+   - Crisp widget/button style for the Inventory (...) touch button
+   - In-GUI Virtual Mouse 300ms hold / 5.0px threshold
 
-2. Full modified files (for direct copy/overwrite into your Run checkout):
-   - crates/nokor-client-render/src/android_controls.rs
-   - crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
-   - crates/nokor-client-render/src/khmer_shaper.rs (gui_size = 9.5f32)
-   - crates/nokor-client/src/android_control_ui.rs (300ms / 5.0px In-GUI mouse)
+Included files:
+  - nokor-copper-click.patch
+  - README-COPPER-CLICK.txt
+  - crates/nokor-client-render/src/hud.rs
+  - crates/nokor-client/src/game/interface/hud_room.rs
+  - crates/nokor-client/src/game/interface/screen_backgrounds.rs
+  - crates/nokor-client-render/src/android_controls.rs
+  - crates/nokor-client-render/src/khmer_shaper.rs
+  - crates/nokor-client/src/android_control_ui.rs
+  - crates/nokor-client/src/game/nokor/mobile_controls/mod.rs
 
-Key fixes in this update:
-- Inventory (`...`) Button Color & Style:
-  * android_controls.rs: Replaced the faded gray `nokor:android-controls/inventory` /
-    `ui/joystick_knob` plate (`0.65` opacity) with `draw_inventory_button`, rendering
-    `Control::Inventory` using the exact same crisp `theme_button("button")` /
-    `gui/sprites/widget/button` (and `button_highlighted` when pressed) + white/shadow
-    `...` foreground style as the `N`, `Mouse`, and `Back` UI buttons.
-- Khmer Font Size (Smaller & Balanced):
-  * khmer_shaper.rs: Lowered `gui_size` from `11.5f32` to `9.5f32` (~5.6px consonant
-    body height, sitting cleanly between Minecraft's 5px lowercase and 7px uppercase
-    English glyphs so Khmer chat/UI text isn't taller than `<Name>` / `Hi`).
-- Instant Single-Tap Right Click (no hold required):
-  * mobile_controls/mod.rs: Removed `!held_use && !rocket_boost` so every short tap
-    immediately fires Right Click (`state.triggers[0] = 1.`) regardless of held item.
-  * android_controls.rs: Raised `RIGHT_CLICK_DELAY` from 150ms to 250ms (`HOLD_DELAY`
-    stays 300ms) so quick single taps trigger Right Click reliably.
+How to apply to Run/:
+  Option A (recommended):
+    git apply --check nokor-copper-click.patch && git apply nokor-copper-click.patch
+  Option B:
+    Extract this ZIP into the root of your Run/ repository, overwriting crates/.
