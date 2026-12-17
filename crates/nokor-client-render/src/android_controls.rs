@@ -13,6 +13,10 @@ use std::{
 /// (Attack/Mine). A still finger lifted before this is a tap, which fires Right Click (Use/Place): there is no
 /// stretch between the two where a touch does nothing.
 const HOLD_DELAY: Duration = Duration::from_millis(300);
+/// Copper's right click: the finger lifts before this (`RightClickGesture`).
+const COPPER_TAP: Duration = Duration::from_millis(150);
+/// Copper's 9 dp of stillness, as a fraction of a phone's height (about 400 dp in landscape).
+const COPPER_STILL: f32 = 9.0 / 400.0;
 /// How far a finger may wander and still be a tap or a hold, as a fraction of the screen's height (about 12 px on
 /// a 720 px screen): a fingertip rolls further than that without meaning to look around.
 const TAP_SLOP: f32 = 0.018;
@@ -235,6 +239,10 @@ pub struct TouchControls {
     pub toggle_crouch: bool,
     /// Snapshotted by a world gesture; drift cannot turn eating into mining.
     pub hold_uses_item: bool,
+    /// World touches behave as Copper-Android's (`InGameEventProcessor`), aimed by the crosshair:
+    /// one finger clicks; a still tap under 150 ms is a right click, a still hold of 300 ms
+    /// holds the left button, and the finger turns the camera from its first movement.
+    pub copper_gestures: bool,
     pub holding_use: bool,
     pub holding: bool,
     pub break_progress: f32,
@@ -282,6 +290,7 @@ impl Default for TouchControls {
             sneaking: false,
             toggle_crouch: false,
             hold_uses_item: false,
+            copper_gestures: false,
             holding_use: false,
             holding: false,
             break_progress: 0.0,
@@ -302,7 +311,7 @@ impl TouchControls {
         self.vertical_movement = flying;
     }
     pub fn crosshair(&self) -> bool {
-        self.force_crosshair || self.settings.crosshair()
+        self.force_crosshair || self.copper_gestures || self.settings.crosshair()
     }
 
     pub fn update_visibility(&mut self, touch_active: bool, dt: f32) {
@@ -911,6 +920,27 @@ impl TouchControls {
         }
         if ended {
             self.passthrough_fingers.remove(&id);
+            if self.copper_gestures
+                && let Some((
+                    Role::Look {
+                        start,
+                        since,
+                        committed,
+                        ..
+                    },
+                    _,
+                )) = self.fingers.get(&id)
+            {
+                // A drag that returns to where it began is still "still": Copper measures the
+                // net travel.
+                if !*committed && since.elapsed() < COPPER_TAP && self.copper_still(*start, point) {
+                    self.tap_aim = Some([0.5, 0.5]);
+                    self.last_marker = Some((point, Instant::now()));
+                    self.pending_tap = Some(false);
+                }
+                self.fingers.remove(&id);
+                return [0.0; 2];
+            }
             if let Some((
                 Role::Look {
                     start,
@@ -1057,11 +1087,19 @@ impl TouchControls {
                     }
                     Self::button(c).map_or(Role::Ignore, Role::Button)
                 }
+                None if self.copper_gestures
+                    && self
+                        .fingers
+                        .values()
+                        .any(|(r, _)| matches!(r, Role::Look { .. })) =>
+                {
+                    Role::Ignore
+                }
                 None => Role::Look {
                     start: point,
                     since: Instant::now(),
                     dragged: false,
-                    held_use: self.hold_uses_item,
+                    held_use: self.hold_uses_item && !self.copper_gestures,
                     committed: false,
                 },
             };
@@ -1083,6 +1121,11 @@ impl TouchControls {
         let attack_look =
             self.settings.attack_button_look && self.crosshair() && !self.inventory_mode;
         if let Some((role, previous)) = self.fingers.get_mut(&id) {
+            if self.copper_gestures && matches!(role, Role::Look { .. }) {
+                let d = [point[0] - previous[0], point[1] - previous[1]];
+                *previous = point;
+                return d;
+            }
             let delta = if let Role::Look {
                 start,
                 dragged,
@@ -1161,7 +1204,9 @@ impl TouchControls {
         self.aim = self.tap_aim.take();
         self.holding_use = false;
         self.holding = false;
-        if self.world_gestures() {
+        if self.copper_gestures {
+            self.poll_copper(&mut state);
+        } else if self.world_gestures() {
             for (role, point) in self.fingers.values_mut() {
                 if let Role::Look {
                     start: _,
@@ -1192,6 +1237,36 @@ impl TouchControls {
             }
         }
         state
+    }
+    fn copper_still(&self, start: [f32; 2], point: [f32; 2]) -> bool {
+        ((point[0] - start[0]) * self.aspect()).hypot(point[1] - start[1]) <= COPPER_STILL
+    }
+    /// `LeftClickGesture`: a finger still at 300 ms holds the left button until it lifts, however
+    /// it moves afterwards; one that had moved by then never clicks. In `Role::Look`, `dragged`
+    /// records that it missed.
+    fn poll_copper(&mut self, state: &mut PadState) {
+        let aspect = self.aspect();
+        for (role, point) in self.fingers.values_mut() {
+            if let Role::Look {
+                start,
+                since,
+                dragged,
+                committed,
+                ..
+            } = role
+            {
+                if !*committed && !*dragged && since.elapsed() >= HOLD_DELAY {
+                    let travel = ((point[0] - start[0]) * aspect).hypot(point[1] - start[1]);
+                    *committed = travel <= COPPER_STILL;
+                    *dragged = !*committed;
+                }
+                if *committed {
+                    self.aim = Some([0.5, 0.5]);
+                    self.holding = true;
+                    state.triggers[1] = 1.0;
+                }
+            }
+        }
     }
     /// Keep a contextual hold as use even after feeding consumed its last item.
     pub fn latch_use(&mut self) {
@@ -2816,6 +2891,40 @@ mod tests {
             *since = Instant::now() - Duration::from_millis(310);
         }
         assert_eq!(t.poll_state().triggers, [0.0, 1.0]);
+    }
+
+    #[test]
+    fn copper_gestures_tap_to_use_and_still_hold_to_attack() {
+        let mut t = TouchControls {
+            copper_gestures: true,
+            hold_uses_item: true,
+            ..Default::default()
+        };
+        let age = |t: &mut TouchControls, id, millis| {
+            if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&id) {
+                *since = Instant::now() - Duration::from_millis(millis);
+            }
+        };
+        // A short still tap is one right click; a slower one is nothing.
+        for (millis, tap) in [(100, Some(false)), (200, None)] {
+            t.update(1, [0.6, 0.4], true, false);
+            age(&mut t, 1, millis);
+            t.update(1, [0.6, 0.4], false, true);
+            assert_eq!(t.take_tap(), tap);
+        }
+        // Still at 300 ms: the left button, held while the camera turns, even holding food.
+        t.update(2, [0.6, 0.4], true, false);
+        age(&mut t, 2, 310);
+        assert_eq!(t.poll_state().triggers, [0.0, 1.0]);
+        assert_ne!(t.update(2, [0.7, 0.4], false, false), [0.0; 2]);
+        assert_eq!(t.poll_state().triggers, [0.0, 1.0]);
+        t.update(2, [0.7, 0.4], false, true);
+        assert_eq!(t.poll_state().triggers, [0.0; 2]);
+        // Moved before 300 ms: it only turns the camera.
+        t.update(3, [0.6, 0.4], true, false);
+        t.update(3, [0.7, 0.4], false, false);
+        age(&mut t, 3, 310);
+        assert_eq!(t.poll_state().triggers, [0.0; 2]);
     }
 
     #[test]

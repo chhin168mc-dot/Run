@@ -24,6 +24,10 @@ pub(super) struct MobileControls {
     hardware_keys: std::collections::HashSet<KeyCode>,
     pub touch_shield: bool,
     pub touch_aim: Option<[f32; 2]>,
+    /// The finger on the hotbar, and when it next drops the held item.
+    hotbar_finger: Option<(u64, Instant)>,
+    /// The last hotbar slot touched and when, for the double tap.
+    hotbar_tap: Option<(usize, Instant)>,
     pub loaded: bool,
     frame_at: Option<Instant>,
     was_in_menu: Option<bool>,
@@ -37,7 +41,21 @@ fn controls_drawn(now: bool, drawn: bool, in_world: bool) -> bool {
     now == drawn && (now || in_world)
 }
 
+/// Copper's hotbar (`HotbarView`): the hold before the first drop, the time between drops, and
+/// the longest gap of a double tap.
+const HOTBAR_HOLD: Duration = Duration::from_millis(300);
+const HOTBAR_REPEAT: Duration = Duration::from_millis(250);
+const HOTBAR_DOUBLE_TAP: Duration = Duration::from_millis(300);
+
 impl Game<'_> {
+    fn mobile_hotbar_action(&mut self, action: &str) {
+        if let Err(e) = self
+            .pad_action(action, true)
+            .and_then(|()| self.pad_action(action, false))
+        {
+            log::warn!("Touch hotbar {action}: {e:#}");
+        }
+    }
     pub(in crate::game) fn mobile_keypad_key(
         &mut self,
         events: &dyn super::event_loop::EventLoopCtl,
@@ -272,6 +290,7 @@ impl Game<'_> {
         tc.auxiliary_only = self.settings.keypad.enabled;
         tc.shield_available = shield_available;
         tc.context_use = tc.settings.contextual_interact && context_use;
+        tc.copper_gestures = true;
         tc.goy_rendered_by_ui = true;
         tc.break_progress = breaking;
         tc.in_menu = in_menu;
@@ -311,7 +330,11 @@ impl Game<'_> {
         if self.mobile.touch_shield {
             state.triggers[0] = 1.;
         }
-        if tc.aim.is_some() && tc.holding && (tc.holding_use || item_use || entity_use) {
+        if !tc.copper_gestures
+            && tc.aim.is_some()
+            && tc.holding
+            && (tc.holding_use || item_use || entity_use)
+        {
             state.triggers = [1., 0.];
             tc.latch_use();
         }
@@ -322,7 +345,7 @@ impl Game<'_> {
         let debug = std::mem::take(&mut tc.debug_requested);
         let settings = std::mem::take(&mut tc.settings_requested);
         if tap.is_some() {
-            if !tc.settings.crosshair()
+            if !tc.crosshair()
                 && self.pick_entity_hit().is_some()
                 && self.using.is_none()
                 && self.screen == Screen::Playing
@@ -357,6 +380,14 @@ impl Game<'_> {
 
         self.android_custom_events();
         self.android_virtual_mouse_clicks(events);
+        if in_menu || !self.focused {
+            self.mobile.hotbar_finger = None;
+        } else if let Some((finger, due)) = self.mobile.hotbar_finger
+            && Instant::now() >= due
+        {
+            self.mobile.hotbar_finger = Some((finger, Instant::now() + HOTBAR_REPEAT));
+            self.mobile_hotbar_action("key.drop");
+        }
         let ticking = self.title.is_none() && self.screen == Screen::Playing && !self.pause;
         for token in std::mem::take(&mut self.mobile.late_custom_releases) {
             if !ticking || self.mobile.custom_pressed_at.get(&token) != Some(&self.ticks) {
@@ -540,6 +571,28 @@ impl Game<'_> {
                 return;
             }
         }
+        if let Some((finger, _)) = self.mobile.hotbar_finger
+            && finger == t.id
+        {
+            if matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+                self.mobile.hotbar_finger = None;
+            } else if !in_menu {
+                let [left, top, right, bottom] = self.hud_safe_insets(&b);
+                if let Some(slot) = nokor_client::android_controls::hotbar_slot(
+                    b.width - left - right,
+                    b.height - top - bottom,
+                    [p[0] - left, p[1] - top],
+                ) {
+                    // Sliding to another slot selects it and restarts the hold.
+                    if slot != self.selected {
+                        self.selected = slot;
+                        self.mobile.hotbar_finger = Some((t.id, Instant::now() + HOTBAR_HOLD));
+                    }
+                } else {
+                    self.mobile.hotbar_finger = None;
+                }
+            }
+        }
         if self.mobile.controls.consume_ignored(
             t.id,
             matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled),
@@ -568,7 +621,19 @@ impl Game<'_> {
                 [p[0] - left, p[1] - top],
             )
         {
+            let now = Instant::now();
+            let double = self
+                .mobile
+                .hotbar_tap
+                .take()
+                .is_some_and(|(s, at)| s == slot && now.duration_since(at) < HOTBAR_DOUBLE_TAP);
             self.selected = slot;
+            if double {
+                self.mobile_hotbar_action("key.swapOffhand");
+            } else {
+                self.mobile.hotbar_tap = Some((slot, now));
+            }
+            self.mobile.hotbar_finger = Some((t.id, now + HOTBAR_HOLD));
             self.mobile.controls.ignore(t.id);
             return;
         }
