@@ -182,6 +182,8 @@ jobs:
       - name: Build the wasm probe mod
         id: probe
         if: matrix.abi == 'arm64-v8a' && steps.probe_tool.outcome == 'success'
+        # Optional diagnostic only: a missing upstream signed SDK must not fail the APK build.
+        continue-on-error: true
         working-directory: packaging/android/wasm-probe
         env:
           RUSTFLAGS: ''
