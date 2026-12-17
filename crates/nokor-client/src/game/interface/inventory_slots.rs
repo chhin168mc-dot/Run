@@ -442,10 +442,10 @@ impl Game<'_> {
                     r.v0 += sy * dv;
                     r.u1 = r.u0 + w * du;
                     r.v1 = r.v0 + h * dv;
-                    batch.rect_uv(dx, dy, w, h, r, u32::MAX);
+                    batch.rect_uv(dx, dy, w, h, r, Self::panel_tint());
                 }
             };
-            let grey = rgba(64, 64, 64, 255);
+            let grey = Self::panel_label();
             match self
                 .container
                 .and_then(|k| self.world.block_entities.get(&k))

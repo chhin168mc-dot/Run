@@ -9,10 +9,13 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
     time::{Duration, Instant},
 };
-/// Copper-Android RightClickGesture delay: a still tap released before this fires Right Click (Use/Place).
-const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(250);
-/// Copper-Android LeftClickGesture delay (`PREF_LONGPRESS_TRIGGER`): holding still past this holds Left Click (Attack/Mine).
+/// Copper-Android LeftClickGesture delay (`PREF_LONGPRESS_TRIGGER`): holding still past this holds Left Click
+/// (Attack/Mine). A still finger lifted before this is a tap, which fires Right Click (Use/Place): there is no
+/// stretch between the two where a touch does nothing.
 const HOLD_DELAY: Duration = Duration::from_millis(300);
+/// How far a finger may wander and still be a tap or a hold, as a fraction of the screen's height (about 12 px on
+/// a 720 px screen): a fingertip rolls further than that without meaning to look around.
+const TAP_SLOP: f32 = 0.018;
 
 static LAST_HUD_OPACITY_BITS: AtomicU32 = AtomicU32::new(0x3f80_0000);
 
@@ -914,13 +917,14 @@ impl TouchControls {
                     since,
                     dragged,
                     held_use,
-                    ..
+                    committed,
                 },
                 _,
             )) = self.fingers.remove(&id)
                 && self.world_gestures()
                 && !dragged
-                && since.elapsed() < RIGHT_CLICK_DELAY
+                && !committed
+                && since.elapsed() < HOLD_DELAY
             {
                 self.tap_aim = Some(if self.settings.crosshair() || self.projectile_crosshair {
                     [0.5, 0.5]
@@ -1087,7 +1091,7 @@ impl TouchControls {
                 ..
             } = role
             {
-                *dragged |= ((point[0] - start[0]) * aspect).hypot(point[1] - start[1]) > 0.010;
+                *dragged |= ((point[0] - start[0]) * aspect).hypot(point[1] - start[1]) > TAP_SLOP;
                 if !*dragged && since.elapsed() >= HOLD_DELAY {
                     *committed = true;
                 }
@@ -2783,7 +2787,7 @@ mod tests {
     }
 
     #[test]
-    fn copper_right_click_window_and_left_click_hold_dead_zone() {
+    fn right_click_tap_window_and_left_click_hold() {
         let mut t = TouchControls::default();
         t.settings.mode = Mode::Crosshair;
         t.settings.crosshair_gestures = true;
@@ -2797,14 +2801,14 @@ mod tests {
         assert_eq!(t.poll_state().triggers, [0.0; 2]);
         assert_eq!(t.take_tap(), Some(false));
 
-        // 2. Dead-zone (250ms..300ms): neither Right Click nor Left Click hold fires
+        // 2. A slower tap (270ms) is still a tap: no stretch where a touch does nothing
         t.update(2, [0.6, 0.4], true, false);
         if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&2) {
             *since = Instant::now() - Duration::from_millis(270);
         }
         assert_eq!(t.poll_state().triggers, [0.0; 2]);
         t.update(2, [0.6, 0.4], false, true);
-        assert_eq!(t.take_tap(), None);
+        assert_eq!(t.take_tap(), Some(false));
 
         // 3. Long press (>= 300ms): holds Left Click even while dragging camera
         t.update(3, [0.6, 0.4], true, false);

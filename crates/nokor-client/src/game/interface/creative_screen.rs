@@ -159,6 +159,15 @@ impl Game<'_> {
         }
         lines
     }
+    /// The inventory's panels in Bedrock's dark grey: the vanilla texture, light grey, times this (set it
+    /// to `u32::MAX` for the texture's own colors).
+    pub(super) fn panel_tint() -> u32 {
+        rgba(104, 104, 108, 255)
+    }
+    /// The labels on those panels: light, where the vanilla texture's own take a dark grey.
+    pub(super) fn panel_label() -> u32 {
+        rgba(214, 214, 220, 255)
+    }
     /// `CreativeModeInventoryScreen.extractRenderState`: item slots share the
     /// container screen's hover target for their highlight and tooltip.
     pub(super) fn draw_creative(&mut self, batch: &mut HudBatch) {
@@ -226,7 +235,7 @@ impl Game<'_> {
             let whole = r;
             r.u1 = r.u0 + (r.u1 - r.u0) * Creative::WIDTH / r.w as f32;
             r.v1 = r.v0 + (r.v1 - r.v0) * Creative::HEIGHT / r.h as f32;
-            batch.rect_uv(ox, oy, Creative::WIDTH, Creative::HEIGHT, r, u32::MAX);
+            batch.rect_uv(ox, oy, Creative::WIDTH, Creative::HEIGHT, r, Self::panel_tint());
             // Bedrock Inventory's sixth row of items goes right under the fifth: the texture's
             // row again, then the gap it has above the hotbar's, up to the scrollbar's track.
             if !tab.inventory && CREATIVE_SHIFT.get() != 0.0 {
@@ -237,7 +246,7 @@ impl Game<'_> {
                     band.u1 = whole.u0 + u * ACROSS / whole.w as f32;
                     band.v0 = whole.v0 + v * from / whole.h as f32;
                     band.v1 = whole.v0 + v * (from + height) / whole.h as f32;
-                    batch.rect_uv(ox, oy + to, ACROSS, height, band, u32::MAX);
+                    batch.rect_uv(ox, oy + to, ACROSS, height, band, Self::panel_tint());
                 }
             }
         }
@@ -251,8 +260,8 @@ impl Game<'_> {
                 let (x, y) = (ox + sx, oy + sy);
                 let atlas = &self.gui.atlas;
                 batch.fill(atlas, x - 1.0, y - 1.0, 18.0, 18.0, rgba(55, 55, 55, 255));
-                batch.fill(atlas, x, y, 17.0, 17.0, u32::MAX);
-                batch.fill(atlas, x, y, 16.0, 16.0, rgba(139, 139, 139, 255));
+                batch.fill(atlas, x, y, 17.0, 17.0, Self::panel_tint());
+                batch.fill(atlas, x, y, 16.0, 16.0, rgba(57, 57, 59, 255));
             }
         } else {
             let (tx, ty) = Creative::tab_position(tab);
@@ -290,7 +299,7 @@ impl Game<'_> {
                 tab.name
                     .as_ref()
                     .and_then(|n| n.1)
-                    .map_or(rgba(64, 64, 64, 255), |c| {
+                    .map_or(Self::panel_label(), |c| {
                         rgba((c >> 16) as u8, (c >> 8) as u8, c as u8, 255)
                     }),
                 false,

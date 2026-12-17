@@ -1,0 +1,148 @@
+diff --git a/crates/nokor-client-render/src/android_controls.rs b/crates/nokor-client-render/src/android_controls.rs
+index 0ec6e41..974ea33 100644
+--- a/crates/nokor-client-render/src/android_controls.rs
++++ b/crates/nokor-client-render/src/android_controls.rs
+@@ -9,10 +9,13 @@ use std::{
+     sync::atomic::{AtomicU32, Ordering},
+     time::{Duration, Instant},
+ };
+-/// Copper-Android RightClickGesture delay: a still tap released before this fires Right Click (Use/Place).
+-const RIGHT_CLICK_DELAY: Duration = Duration::from_millis(250);
+-/// Copper-Android LeftClickGesture delay (`PREF_LONGPRESS_TRIGGER`): holding still past this holds Left Click (Attack/Mine).
++/// Copper-Android LeftClickGesture delay (`PREF_LONGPRESS_TRIGGER`): holding still past this holds Left Click
++/// (Attack/Mine). A still finger lifted before this is a tap, which fires Right Click (Use/Place): there is no
++/// stretch between the two where a touch does nothing.
+ const HOLD_DELAY: Duration = Duration::from_millis(300);
++/// How far a finger may wander and still be a tap or a hold, as a fraction of the screen's height (about 12 px on
++/// a 720 px screen): a fingertip rolls further than that without meaning to look around.
++const TAP_SLOP: f32 = 0.018;
+ 
+ static LAST_HUD_OPACITY_BITS: AtomicU32 = AtomicU32::new(0x3f80_0000);
+ 
+@@ -914,13 +917,14 @@ impl TouchControls {
+                     since,
+                     dragged,
+                     held_use,
+-                    ..
++                    committed,
+                 },
+                 _,
+             )) = self.fingers.remove(&id)
+                 && self.world_gestures()
+                 && !dragged
+-                && since.elapsed() < RIGHT_CLICK_DELAY
++                && !committed
++                && since.elapsed() < HOLD_DELAY
+             {
+                 self.tap_aim = Some(if self.settings.crosshair() || self.projectile_crosshair {
+                     [0.5, 0.5]
+@@ -1087,7 +1091,7 @@ impl TouchControls {
+                 ..
+             } = role
+             {
+-                *dragged |= ((point[0] - start[0]) * aspect).hypot(point[1] - start[1]) > 0.010;
++                *dragged |= ((point[0] - start[0]) * aspect).hypot(point[1] - start[1]) > TAP_SLOP;
+                 if !*dragged && since.elapsed() >= HOLD_DELAY {
+                     *committed = true;
+                 }
+@@ -2783,7 +2787,7 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn copper_right_click_window_and_left_click_hold_dead_zone() {
++    fn right_click_tap_window_and_left_click_hold() {
+         let mut t = TouchControls::default();
+         t.settings.mode = Mode::Crosshair;
+         t.settings.crosshair_gestures = true;
+@@ -2797,14 +2801,14 @@ mod tests {
+         assert_eq!(t.poll_state().triggers, [0.0; 2]);
+         assert_eq!(t.take_tap(), Some(false));
+ 
+-        // 2. Dead-zone (250ms..300ms): neither Right Click nor Left Click hold fires
++        // 2. A slower tap (270ms) is still a tap: no stretch where a touch does nothing
+         t.update(2, [0.6, 0.4], true, false);
+         if let Some((Role::Look { since, .. }, _)) = t.fingers.get_mut(&2) {
+             *since = Instant::now() - Duration::from_millis(270);
+         }
+         assert_eq!(t.poll_state().triggers, [0.0; 2]);
+         t.update(2, [0.6, 0.4], false, true);
+-        assert_eq!(t.take_tap(), None);
++        assert_eq!(t.take_tap(), Some(false));
+ 
+         // 3. Long press (>= 300ms): holds Left Click even while dragging camera
+         t.update(3, [0.6, 0.4], true, false);
+diff --git a/crates/nokor-client/src/game/interface/creative_screen.rs b/crates/nokor-client/src/game/interface/creative_screen.rs
+index b1ad533..757344f 100644
+--- a/crates/nokor-client/src/game/interface/creative_screen.rs
++++ b/crates/nokor-client/src/game/interface/creative_screen.rs
+@@ -159,6 +159,15 @@ impl Game<'_> {
+         }
+         lines
+     }
++    /// The inventory's panels in Bedrock's dark grey: the vanilla texture, light grey, times this (set it
++    /// to `u32::MAX` for the texture's own colors).
++    pub(super) fn panel_tint() -> u32 {
++        rgba(104, 104, 108, 255)
++    }
++    /// The labels on those panels: light, where the vanilla texture's own take a dark grey.
++    pub(super) fn panel_label() -> u32 {
++        rgba(214, 214, 220, 255)
++    }
+     /// `CreativeModeInventoryScreen.extractRenderState`: item slots share the
+     /// container screen's hover target for their highlight and tooltip.
+     pub(super) fn draw_creative(&mut self, batch: &mut HudBatch) {
+@@ -226,7 +235,7 @@ impl Game<'_> {
+             let whole = r;
+             r.u1 = r.u0 + (r.u1 - r.u0) * Creative::WIDTH / r.w as f32;
+             r.v1 = r.v0 + (r.v1 - r.v0) * Creative::HEIGHT / r.h as f32;
+-            batch.rect_uv(ox, oy, Creative::WIDTH, Creative::HEIGHT, r, u32::MAX);
++            batch.rect_uv(ox, oy, Creative::WIDTH, Creative::HEIGHT, r, Self::panel_tint());
+             // Bedrock Inventory's sixth row of items goes right under the fifth: the texture's
+             // row again, then the gap it has above the hotbar's, up to the scrollbar's track.
+             if !tab.inventory && CREATIVE_SHIFT.get() != 0.0 {
+@@ -237,7 +246,7 @@ impl Game<'_> {
+                     band.u1 = whole.u0 + u * ACROSS / whole.w as f32;
+                     band.v0 = whole.v0 + v * from / whole.h as f32;
+                     band.v1 = whole.v0 + v * (from + height) / whole.h as f32;
+-                    batch.rect_uv(ox, oy + to, ACROSS, height, band, u32::MAX);
++                    batch.rect_uv(ox, oy + to, ACROSS, height, band, Self::panel_tint());
+                 }
+             }
+         }
+@@ -251,8 +260,8 @@ impl Game<'_> {
+                 let (x, y) = (ox + sx, oy + sy);
+                 let atlas = &self.gui.atlas;
+                 batch.fill(atlas, x - 1.0, y - 1.0, 18.0, 18.0, rgba(55, 55, 55, 255));
+-                batch.fill(atlas, x, y, 17.0, 17.0, u32::MAX);
+-                batch.fill(atlas, x, y, 16.0, 16.0, rgba(139, 139, 139, 255));
++                batch.fill(atlas, x, y, 17.0, 17.0, Self::panel_tint());
++                batch.fill(atlas, x, y, 16.0, 16.0, rgba(57, 57, 59, 255));
+             }
+         } else {
+             let (tx, ty) = Creative::tab_position(tab);
+@@ -290,7 +299,7 @@ impl Game<'_> {
+                 tab.name
+                     .as_ref()
+                     .and_then(|n| n.1)
+-                    .map_or(rgba(64, 64, 64, 255), |c| {
++                    .map_or(Self::panel_label(), |c| {
+                         rgba((c >> 16) as u8, (c >> 8) as u8, c as u8, 255)
+                     }),
+                 false,
+diff --git a/crates/nokor-client/src/game/interface/inventory_slots.rs b/crates/nokor-client/src/game/interface/inventory_slots.rs
+index 988d372..a73e7ed 100644
+--- a/crates/nokor-client/src/game/interface/inventory_slots.rs
++++ b/crates/nokor-client/src/game/interface/inventory_slots.rs
+@@ -442,10 +442,10 @@ impl Game<'_> {
+                     r.v0 += sy * dv;
+                     r.u1 = r.u0 + w * du;
+                     r.v1 = r.v0 + h * dv;
+-                    batch.rect_uv(dx, dy, w, h, r, u32::MAX);
++                    batch.rect_uv(dx, dy, w, h, r, Self::panel_tint());
+                 }
+             };
+-            let grey = rgba(64, 64, 64, 255);
++            let grey = Self::panel_label();
+             match self
+                 .container
+                 .and_then(|k| self.world.block_entities.get(&k))
