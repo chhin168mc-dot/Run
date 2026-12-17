@@ -159,12 +159,11 @@ impl Game<'_> {
         }
         lines
     }
-    /// The inventory's panels in Bedrock's dark grey: the vanilla texture, light grey, times this (set it
-    /// to `u32::MAX` for the texture's own colors).
+    /// Preserve the vanilla Java GUI texture colors without a Bedrock-style tint.
     pub(super) fn panel_tint() -> u32 {
         u32::MAX
     }
-    /// The labels on those panels: light, where the vanilla texture's own take a dark grey.
+    /// Vanilla Java inventory label color.
     pub(super) fn panel_label() -> u32 {
         rgba(64, 64, 64, 255)
     }
