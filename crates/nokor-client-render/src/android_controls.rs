@@ -290,7 +290,8 @@ impl Default for TouchControls {
             sneaking: false,
             toggle_crouch: false,
             hold_uses_item: false,
-            copper_gestures: false,
+            // Copper-Android touch gesture behavior is enabled by default.
+            copper_gestures: true,
             holding_use: false,
             holding: false,
             break_progress: 0.0,
