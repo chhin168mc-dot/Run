@@ -169,6 +169,8 @@ static TABLE: LazyLock<Vec<Def>> = LazyLock::new(|| {
         b("vignette", true),
         i("weatherRadius", 3, 10, 10),
         b("autoJump", false),
+        // Java Edition creative inventory is the vanilla default; false selects Bedrock layout.
+        b("javaCreativeInventory", true),
         b("rotateWithMinecart", false),
         b("operatorItemsTab", false),
         b("autoSuggestions", true),
