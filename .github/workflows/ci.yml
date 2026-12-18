@@ -7,7 +7,7 @@ on:
   push:
     # nokor and integration in nokor-client/nokor (android: Nokor Android's, and JuanLuci/nokor's);
     # sync-nokor-7, where Nokor's pull requests go now, so its runs save the Rust cache they read.
-    branches: [android, nokor, integration, sync-nokor-7]
+    branches: [main, android, nokor, integration]
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
