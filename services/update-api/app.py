@@ -204,6 +204,13 @@ async def publish_release(
         if exists:
             raise HTTPException(409, "This version_code is already published")
 
+        newest = conn.execute(
+            """SELECT version_code FROM releases WHERE package_name=? AND abi=?
+               ORDER BY version_code DESC LIMIT 1""",
+            (package_name, abi),
+        ).fetchone()
+        if newest is not None and version_code <= newest["version_code"]:
+            raise HTTPException(409, "version_code must be higher than the latest published release")
         previous = conn.execute(
             """SELECT * FROM releases WHERE package_name=? AND abi=? AND version_code<?
                ORDER BY version_code DESC LIMIT 1""",
