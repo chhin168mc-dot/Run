@@ -193,7 +193,7 @@ pub struct Settings {
     /// 0 off, 1 crosshair, 2 hotbar.
     pub attack_indicator: u8,
     pub inactivity_fps_limit: String,
-    /// The creative screen with the inventory and a crafting grid beside it, as Bedrock's.
+    /// Use Bedrock's two-panel creative inventory instead of Java Edition's vanilla layout.
     pub bedrock_inventory: bool,
     pub prioritize_chunk_updates: u8,
     pub menu_blur: i32,
@@ -305,7 +305,7 @@ impl Default for Settings {
             improved_transparency: false,
             attack_indicator: 1,
             inactivity_fps_limit: "afk".into(),
-            bedrock_inventory: true,
+            bedrock_inventory: false,
             prioritize_chunk_updates: 0,
             menu_blur: 5,
             invert_y: false,

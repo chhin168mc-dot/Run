@@ -159,14 +159,13 @@ impl Game<'_> {
         }
         lines
     }
-    /// The inventory's panels in Bedrock's dark grey: the vanilla texture, light grey, times this (set it
-    /// to `u32::MAX` for the texture's own colors).
+    /// Preserve the vanilla Java GUI texture colors without a Bedrock-style tint.
     pub(super) fn panel_tint() -> u32 {
-        rgba(104, 104, 108, 255)
+        u32::MAX
     }
-    /// The labels on those panels: light, where the vanilla texture's own take a dark grey.
+    /// Vanilla Java inventory label color.
     pub(super) fn panel_label() -> u32 {
-        rgba(214, 214, 220, 255)
+        rgba(64, 64, 64, 255)
     }
     /// `CreativeModeInventoryScreen.extractRenderState`: item slots share the
     /// container screen's hover target for their highlight and tooltip.
@@ -261,7 +260,7 @@ impl Game<'_> {
                 let atlas = &self.gui.atlas;
                 batch.fill(atlas, x - 1.0, y - 1.0, 18.0, 18.0, rgba(55, 55, 55, 255));
                 batch.fill(atlas, x, y, 17.0, 17.0, Self::panel_tint());
-                batch.fill(atlas, x, y, 16.0, 16.0, rgba(57, 57, 59, 255));
+                batch.fill(atlas, x, y, 16.0, 16.0, rgba(139, 139, 139, 255));
             }
         } else {
             let (tx, ty) = Creative::tab_position(tab);

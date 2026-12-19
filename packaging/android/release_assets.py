@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Require every architecture APK, then name the release's files.
+"""Require the arm64-v8a APK and name the single-APK release asset.
 
 The built APKs are found by ABI whatever their variant (nokor-0.9.0-<abi>.apk, nokor-preview-<version>-<abi>.apk).
-They are published as NokorLauncher-<abi>.apk, and the arm64-v8a one (almost every phone) also as
-NokorLauncher.apk; NokorVisuals.zip is made beside them.
+The build publishes one arm64-v8a APK as NokorLauncher.apk, plus NokorVisuals.zip.
 """
 import argparse
 import shutil
@@ -15,17 +14,10 @@ APP = "NokorLauncher"
 
 
 def prepare(folder, version, visuals):
-    found = {}
-    for abi in TARGETS:
-        apks = sorted(p for p in folder.glob(f"nokor*-{abi}.apk") if p.is_file())
-        if apks:
-            found[abi] = apks[-1]
-    missing = [abi for abi in TARGETS if abi not in found]
-    if missing:
-        raise ValueError("Missing release APKs: " + ", ".join(missing))
-    for abi, apk in found.items():
-        shutil.copyfile(apk, folder / f"{APP}-{abi}.apk")
-    shutil.copyfile(found["arm64-v8a"], folder / f"{APP}.apk")
+    apks = sorted(p for p in folder.glob("nokor*-arm64-v8a.apk") if p.is_file())
+    if not apks:
+        raise ValueError("Missing release APK: arm64-v8a")
+    shutil.copyfile(apks[-1], folder / f"{APP}.apk")
     zip_folder(visuals, folder / "NokorVisuals.zip")
 
 
